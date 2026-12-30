@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trio IA · Gerenciador de inferência</title>
+<style>
+:root{--ink:#102b40;--slate:#516b80;--line:#d5e1e9;--green:#006d5e;--light:#e0f3ef}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f2f6f9;color:var(--ink);font:15px/1.44 'Segoe UI',system-ui,sans-serif}
+main,.top{width:min(1190px,95%);margin:auto}header{background:#10283c;color:white}
+.flex,.space,.top,nav,.group,.cell{display:flex;align-items:center;gap:12px}.space{justify-content:space-between;flex-wrap:wrap}.top{min-height:74px;gap:15px;padding:12px 0}.top strong{font-size:25px;letter-spacing:-.7px}.top small{color:#c6dce7}
+.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}.mb{margin-bottom:14px}.mt{margin-top:14px}
+button,input,textarea,select{border:1px solid #b6cbd6;font:inherit;line-height:1.35;color:var(--ink);border-radius:8px;background:white;padding:10px 12px;min-width:0;max-width:100%}
+input,textarea,select{width:100%}input[type=checkbox]{width:17px;height:17px;accent-color:var(--green);flex-shrink:0;margin:0;cursor:pointer}
+button{cursor:pointer;border:0;font-weight:600;padding:11px 17px;color:white;background:var(--green);white-space:nowrap}
+button:hover:not(:disabled){filter:brightness(.94)}button:disabled{cursor:default;opacity:.53}
+input:disabled,textarea:disabled,select:disabled{background:#eff4f7;color:#456178}
+:focus-visible{outline:3px solid #20afab;outline-offset:2px}
+.secondary{background:var(--light);color:#006255}.subtle{background:#e9f0f5;color:#294961}.dark{background:#27475f}
+.danger{background:#ffefe7;color:#983b1b}.link{color:var(--green);background:transparent;padding:6px;font-size:14px}
+.group{background:#203f56;padding:4px;border-radius:10px;gap:2px}.group button{background:none;padding:7px 15px;color:#c7d8e3;font-size:14px}.group button.chosen{background:white;color:var(--ink)}
+nav{gap:22px;overflow:auto}nav button{padding:16px 0 14px;border-radius:0;background:transparent;color:var(--slate);border-bottom:3px solid transparent;display:flex;gap:9px;align-items:center}
+nav span{font-weight:600;font-size:12px;border-radius:6px;background:#dfe8f0;display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px}
+nav button.chosen{color:var(--green);border-color:var(--green)}nav button.chosen span{background:var(--green);color:white}
+#navline{border-bottom:1px solid var(--line);margin-bottom:20px}.panel{border:1px solid var(--line);border-radius:13px;padding:20px;background:white;box-shadow:0 2px 3px #15345004}
+h1,h2,h3,p{margin:0}h1{font-size:23px;letter-spacing:-.6px}h2{font-size:18px;letter-spacing:-.25px}h3{font-size:15px}
+small,.muted,footer{color:var(--slate);font-size:13px}b{font-weight:600}
+label{display:block;color:#364f66;font-weight:600;font-size:13px;min-width:0}label input,label select,label textarea{font-size:14px;font-weight:400;margin-top:6px}label.cell{gap:8px}
+.pill{font-size:13px;border-radius:20px;display:inline-flex;align-items:center;gap:7px;background:#e1ebf3;color:#405c72;padding:6px 12px;font-weight:600}
+.pill.on{color:#006354;background:#d7f3e7}.pill:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor}
+#invite,#joinCode{font:14px/1.45 ui-monospace,Consolas,monospace}
+#ip{width:auto;max-width:210px}#invite{background:#f5f9fb}
+#roleAux{max-width:810px;margin:30px auto}
+#status,#error,#stats{border-left:3px solid #148674;background:#dff2ee;color:#09594f;padding:10px 14px;border-radius:0 8px 8px 0;font-size:14px;overflow-wrap:anywhere}
+#status{margin:16px 0}#error,.warning{background:#fff2e4;color:#8d3e1d;border-color:#c67124}
+#status.busy{border-style:dashed;border-width:0 0 0 4px}#error{margin:16px 0}
+#rows{display:grid;gap:12px}.machine{padding:16px 19px}.machine.standby{background:#fafcfd}
+.machine .summary{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(165px,1fr) minmax(118px,.73fr) minmax(138px,.8fr) auto;gap:17px;align-items:center}
+.machine h3,.lineclip{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.machine small{display:block;margin-top:4px}
+.mini{background:#f0f5f8;border-radius:8px;padding:7px 10px;font-size:14px;font-weight:600;text-align:center}.ontext{color:var(--green)}.controls{border-top:1px solid var(--line);margin-top:14px;padding:15px 0 2px}
+.grid{display:grid;gap:16px}.cols{grid-template-columns:1.2fr 1fr}.equal{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cols>*,.equal>*,.three>*,.four>*{min-width:0}
+.tiles{display:flex;flex-wrap:wrap;gap:7px;max-height:210px;overflow:auto;padding:4px 0}
+.tiles label{display:inline-flex;align-items:center;gap:7px;background:white;border:1px solid #c1d0da;color:#536b80;border-radius:8px;padding:7px 9px;cursor:pointer;font-size:13px}.tiles label:has(:checked){background:#e2f4f1;border-color:#82c6bb;color:var(--green)}.tiles input{width:14px;height:14px}
+.line{height:1px;background:var(--line);margin:18px 0}.tag{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#597389}
+.item{background:#f2f6f9;padding:12px 14px;border-radius:9px}
+progress{display:block;width:100%;height:7px;accent-color:var(--green);margin-top:7px}
+#ranking,#labSetup,#simResult,#probes{overflow-wrap:anywhere}
+#ranking .winner{background:#e4f7f1;border:1px solid #79c5b5}
+#ranking summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px}
+#ranking summary:before{content:'+'}#ranking details[open] summary:before{content:'−'}
+#ranking summary b:first-child{margin-right:auto}#ranking progress{max-width:420px}
+#runs{display:grid;gap:12px;align-content:start}.answer{white-space:pre-wrap;max-height:460px;overflow:auto;overflow-wrap:anywhere;font-size:16px;margin:14px 0}.ask{word-break:break-word;max-height:85px;overflow:auto;color:var(--slate);font-size:14px}
+textarea{resize:vertical}summary{cursor:pointer;font-weight:600;color:#334f65}details p{margin-top:10px}
+fieldset{min-width:0;margin:0;padding:0;border:0}footer{padding:10px 0 24px}#history summary .space{display:inline-flex;width:calc(100% - 25px);vertical-align:middle;flex-wrap:wrap}#history{overflow-wrap:anywhere}
+@media(max-width:930px){.machine .summary{grid-template-columns:1fr 1fr}.machine .summary>:first-child{grid-column:span 2}.cols,.equal{grid-template-columns:1fr}.four{grid-template-columns:1fr 1fr}.top small{display:none}#invite{flex:1 0 75%}nav{gap:16px}.netbar{flex-wrap:wrap}}
+@media(max-width:640px){.top,.flex,.space{flex-wrap:wrap}.group{order:5;width:100%}.group button{flex:1}.grid,.machine .summary{grid-template-columns:1fr}.machine .summary>:first-child{grid-column:span 1}nav{gap:13px}nav button{font-size:14px}nav span{display:none}.panel{padding:15px}#navline{padding-bottom:8px}.top strong{font-size:22px}.flex .grow{flex-basis:100%}#ip{max-width:100%}button{white-space:normal}}
+</style>
+</head>
+<body>
+<header><div class="top">
+<svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><path d="M24 8L7 37H41Z" fill="none" stroke="#70e1c8" stroke-width="3.5"/><circle cx="24" cy="8" r="7" fill="white"/><circle cx="7" cy="37" r="7" fill="#70e1c8"/><circle cx="41" cy="37" r="7" fill="#70e1c8"/></svg>
+<strong>Trio IA</strong><small>Gerenciador de inferência</small><div class="grow"></div>
+<div class="group"><button class="chosen" id="coord">Coordenador</button><button id="aux">Auxiliar</button></div>
+<button class="dark" id="quit">Sair</button></div></header>
+<main>
+<div id="navline" class="space"><nav id="tabs"><button data-tab="machines" class="chosen"><span>1</span>Máquinas</button><button data-tab="model"><span>2</span>Modelo</button><button data-tab="lab"><span>3</span>Laboratório</button><button data-tab="chat"><span>4</span>Consultas</button></nav><div class="pill" id="badge">Inicializando</div></div>
+<div id="event" class="item mb" hidden role="status"></div><div id="error" role="alert" hidden></div><div id="status" role="status">Consultando hardware…</div>
+<div id="roleAux" hidden class="panel">
+<h1>Participar como auxiliar</h1>
+<p class="muted mt">Compartilhe apenas os recursos que deseja oferecer ao coordenador. O arquivo do modelo fica no outro PC.</p>
+<fieldset id="limits">
+<label class="cell mt"><input type="checkbox" id="diskCache">Usar cache em disco para recarregar tensores grandes</label>
+<label class="cell mt"><input type="checkbox" id="keepCache" disabled>Manter o cache neste auxiliar após desconectar</label>
+<p class="muted mt">Por padrão, fechar a sessão normalmente remove o cache. Se escolher manter, tensores podem permanecer na pasta de cache do usuário em TrioIA/b13801. Use somente com dados e participantes de confiança. Monitore o espaço livre.</p>
+<label class="cell mt"><input type="checkbox" id="cloud">Servidor em nuvem conectado por VPN</label><label class="mt">Convite da sessão<input id="joinCode" autocomplete="off" spellcheck="false" placeholder="Cole o IP e o código completos"></label>
+<div class="line"></div><h3 id="myCPU"></h3><p class="muted mt">Núcleos físicos permitidos</p>
+<div class="tiles" id="shareCores"></div>
+<div class="grid equal mt"><label>Limite de threads do motor<input id="limit" type="number" min="1" value="512"></label><div><label>GPUs autorizadas</label><div class="tiles" id="shareGPU"></div></div></div>
+</fieldset>
+<div class="item mt"><b id="activity">Em espera</b><div class="muted" id="localData"></div></div>
+<button class="mt" id="join">Conectar ao coordenador</button>
+</div>
+<section id="machines">
+<div class="space mb"><h1>Máquinas da rede</h1><div class="flex"><button id="save" class="subtle">Exportar perfil</button><button id="restore" class="secondary">Importar perfil</button><input type="file" id="profile" accept=".json" hidden></div></div>
+<div class="panel mb">
+<div class="flex netbar"><select id="ip" aria-label="Endereço IP do coordenador"></select><button id="create">Criar sessão</button><input class="grow" readonly id="invite" aria-label="Convite" placeholder="O convite aparecerá aqui"><button class="secondary" id="copy">Copiar convite</button></div>
+<details class="mt"><summary>Conectar servidor em nuvem</summary><p class="muted">Use uma VPN privada configurada nos dois lados. Selecione o IP da VPN e crie uma sessão. No servidor, abra Auxiliar ou execute o comando abaixo no terminal e cole o convite. A máquina entra em espera.</p><div class="item mt"><code>./TrioIA nuvem</code> · Linux &nbsp; <code>TrioIA.exe nuvem</code> · Windows</div><p class="muted">A VPN deve permitir TCP 49327 do servidor ao coordenador. Mantenha o painel e o RPC locais. Não exponha a porta à internet. O provedor pode cobrar por máquina e tráfego.</p></details><p class="muted mt" id="nethelp">Você pode usar só este PC. Para adicionar máquinas, crie uma sessão e cole o convite em Auxiliar nos outros PCs.</p>
+</div>
+<div class="space mb"><b id="pool"></b><div><button id="hybrid" class="link">Usar CPUs e GPUs</button><button id="all" class="link">Usar CPU em todos</button><button class="link" id="only">Só este PC</button></div></div>
+<div id="rows"></div>
+<div class="space mt"><div id="guide" class="muted grow"></div><button data-goto="model" id="toModel">Configurar modelo →</button></div>
+</section>
+<section id="model" hidden>
+<div class="space mb"><h1>Modelo e divisão de trabalho</h1><button class="subtle" data-goto="machines">Alterar máquinas</button></div>
+<div class="grid cols">
+<div class="panel">
+<fieldset id="modelFields">
+<h2>Arquivo do coordenador</h2><p class="muted mt">Para modelos em partes, coloque todas na mesma pasta e indique o arquivo 00001.</p>
+<label class="mt">Caminho completo do GGUF de texto<input id="file" spellcheck="false" placeholder="/caminho/do/modelo.gguf"></label>
+<details class="mt" id="catalog"><summary>Baixar Qwen2.5 ou Qwen3 MoE do Hugging Face</summary><div class="flex mt"><select id="models" class="grow"></select><button class="dark" id="download">Baixar</button></div><label class="mt">Pasta de destino opcional<input id="folder" placeholder="Pasta do usuário / TrioIA / Modelos"></label><p class="muted">Retomada e verificação SHA-256. IQ2_XXS usa menos memória e pode perder qualidade. O Qwen3 MoE experimental distribui blocos inteiros. Os especialistas de cada bloco permanecem juntos.</p></details>
+<div class="line"></div><h2>Execução</h2>
+<label class="mt">Divisão das etapas<select id="split"><option value="capacidade">Capacidade · priorizar modelos grandes</option><option value="adaptativa">Adaptativa · medir por dispositivo</option><option value="memoria">Proporcional à memória disponível</option><option value="igual">Partes iguais</option><option value="manual">Manual por quantidade de etapas</option></select></label>
+<div class="grid equal mt">
+<label>Consultas simultâneas<input id="slots" type="number" min="1" value="1"></label>
+<label>Contexto por consulta<input id="ctx" type="number" min="1" value="2048"></label>
+<label>Lote de tokens<input id="batch" type="number" min="1" value="128"></label>
+<label>Microlote de tokens<input id="micro" type="number" min="1" value="128"></label></div>
+<details class="item mt"><summary>CPU por fase e cache de consultas</summary>
+<div class="grid equal mt">
+<label>Threads de entrada<input id="prefill" type="number" min="0" max="512" value="0"></label>
+<label>Cache extra por cópia (MiB)<input id="prefix" type="number" min="0" value="0"></label></div>
+<p class="muted mt">O controle de entrada vale para a CPU do coordenador. Zero acompanha as threads de geração. No cache, zero conserva a política atual. Um valor positivo reserva RAM até no modo econômico.</p>
+<label class="cell mt"><input type="checkbox" id="strict">Fixar cada thread do coordenador aos IDs selecionados</label>
+<label class="cell mt"><input type="checkbox" id="nopoll">Desligar espera ativa do coordenador</label>
+<label class="cell mt"><input type="checkbox" id="sumtime">Na divisão adaptativa, reduzir a soma dos tempos</label>
+<label class="cell mt"><input type="checkbox" id="memo">Reusar respostas idênticas e completas nesta sessão</label>
+<p class="muted mt">Para reuso, use temperatura zero e semente fixa. Até 32 respostas por instância, somente na RAM. Tokens reutilizados ficam fora da taxa de geração. Descarregar limpa a sessão.</p>
+</details>
+<div class="line"></div>
+<h3>Memória e antecipação</h3>
+<label class="mt">Precisão do cache de contexto (K e V)<select id="kv"><option value="f16">F16 · original</option><option value="f16_q8">K F16 e V Q8 · experimental</option><option value="q8_0">Q8 · reduzida</option><option value="q4_0">Q4 · risco de perda de qualidade</option></select></label>
+<p class="muted mt">Prefira F16. Quantizar o cache exige Flash Attention e pode alterar respostas. Com K em Q4, o Qwen 0,5B errou as 12 perguntas do ensaio. A precisão dos pesos é independente.</p>
+<label class="cell mt"><input type="checkbox" id="eco" checked>Modo econômico de RAM</label>
+<p class="muted mt">Por padrão, desliga o cache adicional de consultas por padrão e permite dispensar a reorganização dos pesos.</p>
+<label class="cell mt"><input type="checkbox" id="resident">Carregar os pesos sem mapear o arquivo</label>
+<p class="muted mt">Experimente em sessões prolongadas com RAM suficiente. Pode aumentar a carga inicial e a pressão de memória. O sistema ainda pode paginar.</p>
+<label class="cell mt"><input type="checkbox" id="repack">Reorganizar pesos mesmo no modo econômico</label>
+<p class="muted mt">O motor escolhe as instruções vetoriais da CPU. Quando disponível, o novo arranjo dos pesos pode acelerar os cálculos e consumir mais RAM.</p>
+<label class="cell mt"><input type="checkbox" id="returnCPU">Calcular a saída na CPU do coordenador</label>
+<p class="muted mt">Com CPU local e última etapa remota, traz a projeção final para este PC. Pode reduzir o tráfego. Usa um processo RPC local e inclui a saída nas etapas da CPU.</p>
+<label class="cell mt"><input type="checkbox" id="spec">Antecipar trechos repetidos com n-gramas</label>
+<details class="item mt" id="research"><summary>Rede, consultas e modelo de rascunho</summary>
+<label class="cell mt"><input type="checkbox" id="zip">Comprimir tráfego RPC sem perda</label>
+<p class="muted mt">O painel mede os bytes antes e depois da compressão. O custo de CPU pode aumentar o tempo da resposta.</p>
+<label class="mt">Compressão adaptativa · velocidade útil da rede em Mb/s<input type="number" min="0" value="0" id="linkMbps"></label>
+<p class="muted mt">Com compressão ligada, informe a taxa medida para evitar trabalho em blocos pouco vantajosos. Zero usa a heurística por tamanho da versão 0.5.</p>
+<label class="cell mt"><input type="checkbox" id="dual">Dividir a fila entre duas instâncias</label>
+<p class="muted mt">Cada instância mantém uma cópia do modelo com a mesma divisão de etapas. As duas dividem as threads disponíveis. Selecione ao menos duas consultas simultâneas e duas threads por PC. Confira a memória antes de carregar.</p>
+<label class="mt">GGUF menor para antecipar tokens · opcional<input id="draft" spellcheck="false" placeholder="Caminho completo no coordenador"></label>
+<label class="mt">Propostas por rodada<input type="number" min="1" id="proposals" value="3"></label>
+<p class="muted mt">A CPU do coordenador propõe tokens e o modelo principal os confere. Use modelos de vocabulário compatível e desmarque n-gramas. Deixe o caminho vazio para dispensar o rascunho.</p></details>
+<div id="adaptive" class="item mt"><label class="cell"><input type="checkbox" id="balance" checked>Aplicar o ajuste antes do próximo lote</label>
+<label class="mt">Redução mínima estimada do tempo escolhido (%)<input id="threshold" type="number" min="0" max="100" value="15"></label>
+<p class="muted mt">O primeiro plano considera memória, carga da CPU e núcleos. Depois de cada lote, o motor mede o tempo por dispositivo, inclusive a espera pela rede. A medição sincroniza cálculos e pode diminuir a velocidade. Cada mudança requer uma nova carga.</p></div>
+<label class="cell mt"><input type="checkbox" id="recover" checked>Recuperar quando um auxiliar ativo sair</label>
+<p class="muted mt">O coordenador tenta uma reserva marcada ou redistribui as etapas entre os PCs ativos. Perguntas incompletas recomeçam. Em caso de falha, a divisão manual passa para memória.</p>
+<label class="cell mt"><input type="checkbox" id="risk">Permitir recuperação mesmo com alerta de memória</label>
+<p class="muted mt" id="estimate"></p>
+</fieldset>
+</div>
+<div class="panel"><div class="space"><h2>Distribuição das camadas</h2><span class="pill" id="confirmed">Prévia</span></div>
+<p id="size" class="muted mt" hidden></p><div class="grid mt" id="plan"></div>
+<div class="item mt" id="tuning" hidden><b>Depois do último lote</b><p class="muted mt" id="proposal"></p><button class="secondary mt" id="rebalance">Aplicar e recarregar</button></div>
+<p class="muted mt">O total inclui a saída. No modo manual, informe as etapas de cada dispositivo. Para descobrir o total, faça uma previsão por memória.</p>
+<div id="transfer" class="item mt" hidden></div><div class="flex wrap mt"><button class="secondary" id="preview">Prever divisão</button><button id="load">Carregar modelo</button></div>
+<button data-goto="lab" class="secondary mt">Simular ou otimizar →</button>
+<button data-goto="chat" id="tochat" class="dark mt">Abrir consultas →</button>
+</div></div>
+</section>
+<section id="lab" hidden>
+<div class="space mb"><h1>Laboratório de desempenho</h1><button class="subtle" data-goto="model">Ver modelo e memória</button></div>
+<div id="labSetup" class="item mb"></div>
+<details id="flow" class="panel mb">
+<summary>Motor por estágios · Qwen2.5 em CPU</summary>
+<p class="muted mt">Uma cópia dividida entre processos locais, SSH ou WinRM, com 64 posições por pergunta. Cada trecho mede seus próprios grupos de vetores. Use Python 3.11 ou superior e o mesmo GGUF do catálogo em todos os PCs.</p>
+<fieldset id="flowSetup">
+<div class="grid equal mt">
+<label>Modelo de referência<select id="flowArch"><option value="05">0,5B Q4_K_M</option><option value="14">14B Q4_K_M</option><option value="32">32B IQ2_XXS</option></select></label>
+<label>Repetições da comparação<input id="flowReps" type="number" value="2" min="1" max="20"></label>
+</div>
+<div class="flex wrap mt"><button id="flowLocal" class="secondary">Criar plano local</button><button id="flowThree" class="secondary">Exemplo com três PCs</button></div>
+<label class="mt">Plano JSON<textarea id="flowJson" rows="10" spellcheck="false" placeholder="Escolha um modelo e crie um plano acima."></textarea></label>
+<p class="muted mt">Os botões acima geram o plano com o caminho de Modelo. Revise caminhos, CPUs e acessos antes de iniciar. Use apenas planos confiáveis. A comparação usa perguntas de teste. Evite carga simultânea em servidores ocupados.</p>
+<label class="mt">Consultas reais, uma por linha<textarea id="flowQueries" rows="3" placeholder="Para consultar, escreva uma pergunta por vaga do plano."></textarea></label>
+</fieldset>
+<div class="flex wrap mt"><button id="flowBench">Comparar estratégias</button><button id="flowAsk" class="secondary">Responder por estágios</button><button id="flowStop" class="secondary" hidden>Interromper fluxo</button></div>
+<div id="flowResults" class="mt"></div>
+</details>
+
+<div class="grid equal">
+<div class="panel">
+<div class="tag mb">Antes de baixar</div><h2>O modelo cabe na rede?</h2>
+<p class="muted mt">Consulte os primeiros 8 MiB do catálogo para estimar o espaço de cada camada. Usa o contexto e a precisão escolhidos em Modelo.</p>
+<fieldset id="simOptions"><label class="mt">Modelo para simular<select id="simModel"></select></label>
+<label class="mt">RAM livre por PC em GiB · opcional<input id="hyp" placeholder="Ex. 12 10 8" spellcheck="false"></label>
+<p class="muted mt">Deixe em branco para usar os dispositivos selecionados. Para simular CPUs, separe os valores por espaços e coloque o coordenador primeiro.</p></fieldset>
+<button id="simulate" class="mt secondary">Simular capacidade</button>
+<div id="simResult" class="grid mt"></div>
+</div>
+<div class="panel">
+<div class="tag mb">Com o GGUF local</div><h2>Encontrar a melhor configuração</h2>
+<p class="muted mt">Mede geração com entrada fixa, aquecimento e o mesmo total de tokens. Cada tentativa recarrega o modelo e pode reenviar os pesos. Os testes usam apenas os recursos selecionados.</p>
+<fieldset id="benchOptions">
+<label class="mt">Objetivo da comparação<select id="goal">
+<option value="vazao">Maior taxa com entrada e geração</option>
+<option value="duracao">Menor tempo estimado da resposta completa</option>
+<option value="geracao">Maior taxa de geração por consulta</option>
+<option value="primeiro">Menor espera pelo primeiro texto</option>
+<option value="p95">Menor espera no percentil 95</option>
+<option value="memoria">Mais tokens/s por GiB estimado</option>
+<option value="threads">Mais tokens/s por thread de cálculo da CPU</option></select></label>
+<div id="duracaoFields" hidden>
+<label class="mt">Entrada prevista em tokens<input type="number" id="targetIn" min="1" value="256"></label>
+<label class="mt">Saída prevista em tokens<input type="number" id="targetOut" min="1" value="64"></label>
+<p class="muted mt">Use uma consulta simultânea. O cálculo usa a primeira emissão e a geração medidas na amostra curta. Sem fila, carga inicial ou reuso de prefixos.</p>
+</div>
+<details class="item mt"><summary>Experimentos de eficiência</summary>
+<label class="cell mt"><input type="checkbox" id="nearby">Incluir uma thread a menos e uma a mais que os núcleos selecionados, e o dobro</label>
+<label class="cell mt"><input type="checkbox" id="checkMicro">Testar microlotes de entrada com 64, 32, 16, 8, 7 e 4 tokens dentro dos limites escolhidos</label>
+<label class="cell mt"><input type="checkbox" id="checkLoad">Comparar mapeamento e leitura integral dos pesos</label>
+</details>
+<label class="mt">Propostas da busca bayesiana (0 = desativada)<input id="bayes" type="number" min="0" value="0"></label>
+<p class="muted mt">Aprende durante o ensaio e mede cada candidato antes de escolher. Pode variar threads, espera ativa e fixação dentro dos núcleos selecionados. A divisão manual mantém os cortes.</p>
+<label class="cell mt"><input type="checkbox" id="neural">Avaliar uma rede neural pequena dentro da busca</label>
+<p class="muted mt">Aprende só neste ensaio. Após cinco medições e três previsões avaliadas, ajuda a ordenar os próximos testes se tiver menor erro. Reserve pelo menos nove configurações válidas.</p>
+<label class="cell mt"><input type="checkbox" id="checkRead">Medir leitura e escrita paralelas e latência de acesso à memória</label>
+<label class="cell mt"><input type="checkbox" id="checkPhases">Comparar entrada, espera ativa e afinidade estrita</label>
+<label class="cell mt"><input type="checkbox" id="checkSMT">Comparar núcleos físicos e SMT onde autorizado</label>
+<div class="grid equal mt"><label>Repetições<input type="number" min="1" value="3" id="reps"></label><label>Tokens por consulta<input type="number" min="1" value="16" id="sampleTokens"></label></div>
+<label class="mt">Máximo de configurações a executar (0 = todas as propostas)<input type="number" id="maxTrials" min="0" value="0"></label><label class="mt">Threads por núcleo para testar<input id="factors" value="1 2" spellcheck="false"></label>
+<p class="muted mt">Separe por espaços. Inclui a configuração inicial e metade dos núcleos em threads. Só usa os IDs liberados, incluindo SMT quando ativado. Muitas threads podem piorar o desempenho.</p>
+<label class="cell mt"><input type="checkbox" id="compareSerial">Com duas ou mais consultas, comparar o mesmo lote em fila e em paralelo</label>
+<label class="cell mt"><input type="checkbox" id="checkBatches">Testar também o mesmo lote em fila e com 2, 4, 8 ou mais consultas simultâneas até o limite escolhido</label><label class="cell mt"><input type="checkbox" id="alternatives">Permitir testes isolados por dispositivo e só com CPUs</label>
+<label class="cell mt"><input type="checkbox" id="compareZip">Comparar compressão com auxiliares</label>
+<label class="cell mt"><input type="checkbox" id="compareRepack">Comparar reorganização no modo econômico</label>
+<label class="cell mt"><input type="checkbox" id="compareDual">Comparar uma e duas instâncias com consultas simultâneas</label>
+<label class="cell mt"><input type="checkbox" id="compareDraft">Testar sem rascunho e com 1, 3 e 5 propostas se o GGUF menor estiver indicado</label>
+<label class="cell mt"><input type="checkbox" id="compareCache">Medir também F16, K F16 com V Q8, Q8 e Q4. Outra precisão exige seleção manual</label>
+<label class="cell mt"><input type="checkbox" id="compareSpec">Comparar antecipação por n-gramas</label>
+<label class="cell mt"><input type="checkbox" id="confirmBest" checked>Repetir candidato e referência em ordem inversa. Reserva dois testes e exige limite zero ou pelo menos quatro.</label>
+<label class="cell mt"><input type="checkbox" id="applyBest" checked>Carregar o plano escolhido pelo objetivo ao terminar</label>
+<label class="cell mt"><input type="checkbox" id="testRisk">Testar mesmo com alerta de memória</label>
+<p class="muted mt">O ranking segue o objetivo selecionado. Confira também a qualidade das respostas, especialmente em IQ2. A configuração vencedora fixa as etapas em modo manual.</p>
+</fieldset>
+<div class="flex wrap mt"><button id="benchmark">Iniciar otimização</button><button class="secondary" data-goto="chat" id="labChat">Consultar →</button></div>
+</div></div>
+<div id="trials" class="panel mt" hidden><h2>Ensaios do último modelo</h2><p class="muted mt" id="method"></p><button id="telemetry" class="secondary mt" disabled>Exportar medições de CPU em JSONL</button>
+<p class="muted mt">Só inclui uma consulta por vez na CPU local, sem pausas térmicas, com os mesmos lotes e precisão da referência. O arquivo contém tempos e configuração de threads, sem perguntas, caminhos ou identificação da máquina.</p><div class="grid equal mt" id="probes"></div><div id="ranking" class="grid mt"></div></div>
+</section>
+<section id="chat" hidden>
+<div class="space mb"><h1>Consultas em paralelo</h1><button class="subtle" data-goto="model">Ver modelo</button></div>
+<div class="grid cols">
+<div class="panel">
+<label>Perguntas<textarea id="ask" rows="6">Qual é a capital do Brasil? Responda em português.</textarea></label>
+<label class="cell mt"><input id="multi" type="checkbox">Tratar cada linha como uma consulta independente</label>
+<p class="muted mt" id="capacity"></p>
+<details class="mt"><summary>Ajustes de geração</summary>
+<label class="mt">Instrução de sistema<textarea id="system" rows="3"></textarea></label>
+<div class="grid equal mt">
+<label>Máx. de tokens (−1 até parar)<input id="tokens" type="number" min="-1" value="256"></label>
+<label>Temperatura<input id="temp" type="number" value="0.1" step="0.1" min="0"></label>
+<label>Top-p<input id="topP" type="number" value="0.95" min="0.01" max="1" step="0.01"></label>
+<label>Semente (−1 aleatória)<input id="seed" type="number" value="-1" min="-1"></label></div></details>
+<div class="flex mt"><button id="send">Enviar</button><button class="secondary" id="sample">Exemplo em lote</button></div>
+<div class="muted mt">Ctrl + Enter para enviar. Cada consulta começa sem histórico.</div>
+<div id="stats" class="mt" hidden></div><div id="traffic" class="mt muted"></div><p class="muted mt" id="hint"></p>
+</div>
+<div id="runs"><div class="panel">Carregue o modelo para começar.</div></div>
+</div>
+<div class="panel mt" id="compare" hidden>
+<div class="space"><h2>Comparar medições</h2><button class="subtle" id="clear">Limpar medições</button></div>
+<p class="muted mt">Só nesta aba, até atualizar a página. Para comparar, repita as mesmas perguntas com o mesmo modelo, semente e limite de tokens. A taxa do lote inclui a espera na fila, a leitura das perguntas e a geração.</p>
+<div id="history" class="grid mt"></div>
+</div>
+</section>
+<footer class="mt"><details><summary>Como usar e interpretar as medições</summary>
+<p>Crie a sessão no PC com o modelo. Cole o convite privado nas outras máquinas, selecione os recursos e carregue o GGUF. A opção Só coordenar deixa o PC sem blocos do modelo, mas ainda usa CPU e memória para a entrada, a saída e o controle.</p>
+<p>O medidor de CPU inclui outros programas deste PC. A estimativa de memória da GPU é da detecção inicial. GPUs integradas podem compartilhar a RAM do sistema. A geração de um token percorre as etapas em ordem. As consultas simultâneas compartilham o processamento em lote.</p>
+<p>O motor ampliado aceita até 128 dispositivos além da CPU local e até 512 threads por processo de cálculo. Use os controles do computador auxiliar para restringir os recursos oferecidos. Os perfis guardam escolhas de hardware por nome, parâmetros e caminhos, sem convites nem perguntas.</p>
+<p>Não compartilhe o endereço do painel. Use apenas PCs de confiança em rede de testes isolada e dados fictícios. Para encerrar de fato, clique em Sair ou pressione Ctrl+C no terminal. Fechar a aba mantém o programa ativo.</p>
+</details><div class="space mt"><span>Uso experimental · CPU e Vulkan · Rede privada com TLS</span><span>Trio IA 0.8 · llama.cpp b13801</span></div></footer>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),all=(q,p=document)=>[...p.querySelectorAll(q)]
+const key=location.hash.slice(1)||sessionStorage.getItem('trio')
+if(key)sessionStorage.setItem('trio',key)
+history.replaceState(null,'','/')
+let info,st,tab='machines',aux=false,working=false,done=false,timer,serial=0,planValid=false,stamp='',latestPath='',records=new Map()
+const get=id=>$(id).value,num=id=>Number(get(id)),fmt=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:1})
+const gb=x=>fmt(x/1024)+' GiB', sent=x=>x<1048576?fmt(x/1024)+' KiB':fmt(x/1048576)+' MiB'
+const elem=(tag,txt='',cl='')=>{const el=document.createElement(tag);el.textContent=txt;el.className=cl;return el}
+function err(msg=''){$('error').textContent=msg;$('error').hidden=!msg}
+function on(id,fn){$(id).onclick=fn}
+function lock(id,v){$(id).disabled=!!v}
+function nav(dest){
+ tab=dest
+ for(const b of all('[data-tab]')){b.classList.toggle('chosen',b.dataset.tab===tab);$(b.dataset.tab).hidden=aux||b.dataset.tab!==tab}
+ $('tabs').hidden=aux;$('roleAux').hidden=!aux
+ $('aux').classList.toggle('chosen',aux);$('coord').classList.toggle('chosen',!aux)
+}
+function checkbox(root,name,val,checked=true){
+ const l=elem('label'),box=elem('input')
+ box.type='checkbox';box.value=val;box.checked=checked;l.append(box,document.createTextNode(name));root.append(l)
+}
+function cores(root,hw){hw.Cores?.forEach((ids,i)=>checkbox(root,'N'+i+' · '+ids.join('/'),i))}
+function selected(root){return all('input:checked',root).map(x=>x.value)}
+async function api(route,data){
+ const opts={headers:{Authorization:'Bearer '+key}}
+ if(data){opts.method='POST';opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(data)}
+ const r=await fetch('/'+route,opts)
+ if(!r.ok)throw Error((await r.text()).trim())
+ return r.json()
+}
+function invalidate(){planValid=false;stamp='';if(st)renderPlan()}
+function nova(n) {
+ const hw=n.HW,el=elem('div','','panel machine'),isLocal=n.ID==='local'
+ el.innerHTML='<div class="summary"><div><h3 class="name"></h3><small class="cpu lineclip"></small><small class="desc"></small></div><label>Função<select class="role"></select></label><div><div class="ram"></div><small class="util"></small><progress max="100"></progress></div><div><div class="work"></div><small class="tr"></small></div><button class="subtle adjust">Ajustar</button></div><div class="controls" hidden><div class="space mb"><b>Recursos do processador</b><span class="muted devices"></span></div><fieldset><div class="grid four"><label>Threads por núcleo<input class="per" type="number" min="0" value="1"></label><label>Total manual (0 = auto)<input class="threads" type="number" min="0" value="0"></label><label class="cell"><input class="smt" type="checkbox">Usar irmãos SMT</label><div class="mini result"></div></div><div class="space mt"><b class="muted">Núcleos físicos · IDs lógicos</b><button class="link mark">Selecionar todos</button></div><div class="tiles core"></div></fieldset><p class="muted note mt"></p><div class="space mt"><small class="gpuInfo"></small><button class="danger remove">Desconectar PC</button></div></div>'
+ const q=s=>el.querySelector('.'+s)
+ q('name').textContent=hw.Nome+(isLocal?' · este PC':'')
+ q('cpu').textContent=hw.CPU+(hw.Vetores?' · '+hw.Vetores:'')+(hw.Modulo?' · '+hw.Modulo:'');q('cpu').title=q('cpu').textContent+(hw.Vetores?' · '+hw.Vetores:'')
+ q('role').add(new Option(isLocal?'Só coordenar':'Em espera','off'))
+ q('role').add(new Option('CPU · vetorial','CPU'))
+ for(const g of hw.GPUs||[])q('role').add(new Option(g.ID+' · '+g.Nome,g.ID))
+ const devices=['CPU',...(hw.GPUs||[]).map(g=>g.ID)]
+ if(devices.length>1){
+  q('role').add(new Option('CPU + todas as GPUs',devices.join(',')))
+  q('role').add(new Option('Personalizar…','custom'))
+ }
+ q('role').add(new Option('Reserva · CPU','res:CPU'))
+ for(const g of hw.GPUs||[])q('role').add(new Option('Reserva · '+g.ID,'res:'+g.ID))
+ q('role').value=isLocal?'CPU':'off'
+ const chooser=elem('fieldset','','pick mt')
+ chooser.append(elem('b','Dispositivos para as camadas'))
+ const picks=elem('div','','tiles')
+ chooser.append(picks);checkbox(picks,'CPU','CPU')
+ for(const g of hw.GPUs||[])checkbox(picks,g.ID+' · '+g.Nome,g.ID)
+ chooser.hidden=true;el.insertBefore(chooser,q('controls'))
+ if(hw.Limite<hw.Cores.length)q('threads').value=hw.Limite
+ q('remove').hidden=isLocal
+ q('remove').onclick=()=>act('retirar',{ID:n.ID})
+ q('devices').textContent=(hw.Vetores?hw.Vetores+' disponível · ':'')+hw.Cores.length+' núcleos · '+hw.Cores.flat().length+' processadores lógicos · limite de '+hw.Limite+' threads'
+ q('gpuInfo').textContent=hw.Aviso||((hw.GPUs||[]).map(x=>x.Nome+' · '+gb(x.Livre)+' livres na detecção'+(hw.UMA?.[x.ID]?' · RAM compartilhada':'')).join(' / ')||'Sem GPU Vulkan disponível ou autorizada. A CPU pode calcular camadas diretamente.')
+ q('adjust').onclick=()=>{q('controls').hidden=!q('controls').hidden;q('adjust').textContent=q('controls').hidden?'Ajustar':'Recolher'}
+ const hasSMT=hw.Cores.some(group=>group.length>1)
+ q('smt').disabled=!hasSMT
+ if(!hasSMT)q('smt').parentElement.lastChild.nodeValue='SMT indisponível'
+ if(!hasSMT)q('smt').parentElement.title='Sem irmãos SMT disponíveis'
+ const rows=q('core')
+ cores(rows,hw)
+ q('mark').onclick=()=>{all('input',rows).forEach(i=>i.checked=true);change()}
+ const weights={}
+ for(const dev of devices){
+  const w=elem('input')
+  w.type='number';w.min=1;w.value=1;weights[dev]=w
+  w.oninput=()=>{planValid=false;planSummary();all('.predicted').forEach(el=>el.hidden=true)}
+ }
+ function config(){
+  const role=q('role').value,Reserva=role.startsWith('res:')?role.slice(4):''
+  const Papel=Reserva?'off':role==='custom'?selected(picks).join(','):role
+  return {ID:n.ID,Papel,Reserva,Cores:selected(rows).map(Number),SMT:q('smt').checked,PorNucleo:+q('per').value,Threads:+q('threads').value,Etapas:Object.fromEntries(devices.map(id=>[id,+weights[id].value]))}
+ }
+ function calc(){
+  const c=config(),physical=c.Cores.length,logical=c.SMT?c.Cores.reduce((a,i)=>a+hw.Cores[i].length,0):physical
+  const total=c.Threads||physical*c.PorNucleo||logical
+  const over=total>logical
+  q('result').textContent=total+' threads / '+logical+' IDs'
+  q('note').textContent=(total>hw.Limite?'Reduza o total ao limite compartilhado de '+hw.Limite+'. ':'')+(over?'Mais threads que processadores lógicos. O sistema alterna as tarefas e pode ficar mais lento. ':'')+'Zero por núcleo usa uma thread por ID habilitado. O total manual tem prioridade. A afinidade restringe o processo aos IDs selecionados. O sistema operacional distribui as threads entre eles.'
+  q('note').classList.toggle('warning',over||total>hw.Limite)
+  return {total,physical,c}
+ }
+ const change=()=>{invalidate();drawNodes()}
+ el.oninput=change
+ $('rows').append(el)
+ const obj={el,q,config,calc,weights,devices,picks,chooser,node:n}
+ records.set(n.ID,obj)
+ return obj
+}
+function drawNodes(){
+ if(!st)return
+ let used=0
+ const locked=st.Pronto||!!st.Operacao
+ for(const n of st.Nos){
+  let rec=records.get(n.ID)||nova(n);rec.node=n
+  const {el,q}=rec,{c,total,physical}=rec.calc()
+  const planned=st.Pronto?st.Plano.Nos.filter(d=>d.ID===n.ID):[]
+  rec.chooser.hidden=q('role').value!=='custom'
+  rec.chooser.disabled=locked
+  const active=!!c.Papel&&c.Papel!=='off'
+  if(active)used++
+  el.classList.toggle('standby',!active)
+  q('role').disabled=locked;q('controls').querySelector('fieldset').disabled=locked
+  q('remove').disabled=!!planned.length||!!st.Operacao
+  q('desc').textContent=(n.HW.Nuvem?'Nuvem · ':'')+(n.HW.SO==='windows'?'Windows':'Linux')+' · '+(n.IP||'local')+(n.RTT?' · '+fmt(n.RTT/1000)+' ms':'')
+  q('util').textContent='CPU do PC · '+n.Uso+'%'
+  el.querySelector('progress').value=n.Uso
+  q('ram').textContent=gb(n.Livre)+' de RAM livre'
+  q('work').textContent=planned.length?planned.reduce((a,d)=>a+d.Etapas,0)+' etapas':active?c.Papel.split(',').join(' + '):c.Reserva?'Reserva':n.ID==='local'?'Controle':'Em espera'
+  q('work').classList.toggle('ontext',active)
+  q('tr').textContent=(active?total+' threads':'')+(n.ID==='local'?'':(active?' · ':'')+sent(n.Bytes))
+ }
+ $('pool').textContent=used+' de '+st.Nos.length+' PCs selecionados'
+ $('guide').textContent=st.Pronto?'Para trocar as funções, abra Modelo e clique em Descarregar modelo.':'Para escolher várias GPUs, use Personalizar. Reserve um auxiliar para recuperação ou deixe-o em espera.'
+}
+function activeRecords(){
+ const a=[]
+ for(const r of records.values()){
+  const c=r.config()
+  if(!c.Papel||c.Papel==='off')continue
+  for(const dev of c.Papel.split(','))a.push({r,dev,key:r.node.ID+'/'+dev,w:r.weights[dev]})
+ }
+ return a
+}
+function planSummary(){
+ const manual=get('split')==='manual'
+ $('adaptive').hidden=get('split')!=='adaptativa'
+ $('risk').disabled=!$('recover').checked||st.Pronto||!!st.Operacao
+ $('estimate').textContent='Contexto total solicitado de '+(num('ctx')*num('slots')).toLocaleString('pt-BR')+' tokens.'+(manual?' Soma das etapas em todos os dispositivos, '+activeRecords().reduce((n,r)=>n+Number(r.w.value),0)+'.':'')
+ $('confirmed').textContent=st.Pronto?'Confirmado':planValid?'Previsão':'A configurar'
+ $('confirmed').classList.toggle('on',!!st.Pronto)
+}
+function extras(p){
+ return (p.Residente?' · leitura integral':'')+(p.ThreadsEntrada?' · entrada com '+p.ThreadsEntrada+' threads':'')+(p.FixarCPU?' · afinidade estrita':'')+(p.SemEspera?' · sem espera ativa':'')+(p.PrefixoMiB?' · cache extra de '+p.PrefixoMiB+' MiB':'')+(p.Memorizar?' · reuso de respostas':'')+(p.Comprimir?' · RPC comprimido':'')+(p.Duplo?' · duas instâncias':'')+(p.Reempacotar&&p.Economico?' · pesos reorganizados se disponíveis':'')+(p.Rascunho?' · rascunho de até '+p.Propostas+' tokens':'')
+}
+function loadExtras(p){
+ $('resident').checked=!!p.Residente
+ $('linkMbps').value=p.LinkMbps||0
+ $('prefill').value=p.ThreadsEntrada||0;$('prefix').value=p.PrefixoMiB||0
+ $('strict').checked=!!p.FixarCPU;$('nopoll').checked=!!p.SemEspera;$('sumtime').checked=!!p.PriorizarSoma;$('memo').checked=!!p.Memorizar
+ $('zip').checked=!!p.Comprimir;$('dual').checked=!!p.Duplo;$('repack').checked=!!p.Reempacotar
+ $('draft').value=p.Rascunho||'';$('proposals').value=p.Propostas||3
+}
+function reducao(atual,antes){
+ if(!antes||atual===antes)return ''
+ return ' (de '+sent(antes)+' · '+fmt(Math.abs(100-100*atual/antes))+'% '+(atual<antes?'a menos':'a mais')+')'
+}
+function especulacao(x){
+ return x.Propostos?' · '+x.Aceitos+' de '+x.Propostos+' propostas aceitas ('+fmt(x.Aceitos*100/x.Propostos)+'%)':''
+}
+function memInfo(p){
+ return extras(p.Op)+(p.RascunhoMiB?' · rascunho local '+gb(p.RascunhoMiB):'')+' · entrada local '+gb(p.EntradaMiB)+' · '+(p.KVConhecido?'cache estimado '+fmt(p.KVMiB)+' MiB':'cache desconhecido')+(p.Detalhado?'':' · pesos aproximados pela média')+(p.FaltaLocalMiB>0?' · faltam '+gb(p.FaltaLocalMiB)+' no coordenador':'')+(p.Contextos?' · limite estimado por consulta nesta divisão (tokens) · '+Object.entries(p.Contextos).map(([k,v])=>k.split('_')[0].toUpperCase()+' '+v.toLocaleString('pt-BR')).join(' / '):'')+(p.ContextoTreino&&p.Op.Contexto>p.ContextoTreino?' · acima do contexto de treino':'')
+}
+function budget(d){
+ return gb(d.CustoMiB)+' estimados / '+gb(d.OrcamentoMiB)+' de orçamento'+(d.UsaRAM&&d.Dispositivo!=='CPU'?' · RAM compartilhada':'')+(d.Alerta?' · faltam '+gb(d.CustoMiB-d.OrcamentoMiB):'')
+}
+let simStamp='',benchStamp=''
+function criarFluxo(tres){
+ const arch=get('flowArch'),fim={'05':24,'14':48,'32':64}[arch],nome=get('file').trim()
+ if(!nome)return err('Indique o caminho do GGUF em Modelo antes de criar um plano.')
+ const arquivo=nome.split(/[\\/]/).pop()
+ const estagios=tres?[
+  {ssh:'auxiliar-linux',programa:'/home/usuario/TrioIA/TrioIA-Linux/TrioIA',modelo:'/home/usuario/TrioIA/Modelos/'+arquivo,threads:2,fim:Math.floor(fim/3),grupos:'auto'},
+  {winrm:'servidor-exemplo',programa:'C:\\TrioIA\\TrioIA.exe',modelo:'C:\\TrioIA\\Modelos\\'+arquivo,threads:2,fim:Math.floor(2*fim/3),grupos:'auto'}
+ ]:[]
+ estagios.push({modelo:nome,threads:info.Local.Cores.length,fim,grupos:'auto'})
+ $('flowJson').value=JSON.stringify({arquitetura:arch,bloco:8,consultas:2,tokens:12,amostras:5,estagios},null,2)
+}
+on('flowLocal',()=>criarFluxo(false))
+on('flowThree',()=>criarFluxo(true))
+function iniciarFluxo(consulta){
+ try{
+  const Fluxo=JSON.parse(get('flowJson')),Perguntas=consulta?get('flowQueries').split(/\r?\n/).map(s=>s.trim()).filter(Boolean):[]
+  if(consulta&&(!Perguntas.length||Fluxo.consultas!==Perguntas.length))throw Error('O número de perguntas deve corresponder a consultas no plano.')
+  if(Fluxo.estagios.some(n=>n.ssh||n.winrm)&&!confirm('Executar o plano nos computadores remotos indicados e transferir ativações?'))return
+  act('fluxo',{Fluxo,Perguntas,Repetir:num('flowReps')})
+ }catch(e){err(e.message)}
+}
+on('flowBench',()=>iniciarFluxo(false))
+on('flowAsk',()=>iniciarFluxo(true))
+on('flowStop',()=>act('parar'))
+let ultimaMedicao=''
+function mostrarFluxo(v,op){
+ const travar=!!op||v.Pronto||v.Modo==='auxiliar'
+ for(const id of ['flowSetup','flowBench','flowAsk'])lock(id,travar)
+ $('flowStop').hidden=op!=='fluxo'
+ const dados=v.Fluxo||[],marca=JSON.stringify(dados)
+ if(marca===ultimaMedicao)return
+ ultimaMedicao=marca
+ const box=$('flowResults');box.replaceChildren()
+ const titulos={inteiro_serie:'Inteiro em série',grupos_serie:'Grupos em série',inteiro_pipeline:'Inteiro sobreposto',grupos_pipeline:'Grupos sobrepostos'}
+ for(const linha of dados){
+  if(linha.estagios){
+   box.append(elem('b','Carga e calibração em '+fmt(linha.carga_s)+' s'))
+   for(const [i,n] of linha.estagios.entries())box.append(elem('p','Estágio '+(i+1)+' · camadas '+n.camadas[0]+' a '+(n.camadas[1]-1)+' · grupos '+n.grupos.join(' + ')+' · '+n.modulo,'muted'))
+  }else if(linha.resumo)box.append(elem('p',titulos[linha.resumo]+' · '+fmt(linha.mediana_tps)+' tokens/s · '+fmt(linha.mediana_s)+' s · '+linha.divergentes+' divergências em '+linha.tokens+' tokens',linha.divergentes?'warning':'item mt'))
+  else if(linha.resposta)box.append(elem('p',linha.resposta+' · '+linha.texto,'item mt'))
+  else if(linha.tps)box.append(elem('p',(linha.modo?titulos[linha.modo]+' · rodada '+linha.rodada:'Consulta')+' · '+fmt(linha.tps)+' tokens/s · primeiro token em '+fmt(linha.primeiro_ms)+' ms','muted'))
+ }
+}
+
+function lab(locked,op){
+ mostrarFluxo(st,op)
+ const file=get('file').split(/[\\/]/).pop()||'Escolha o GGUF em Modelo para otimizar'
+ $('labSetup').textContent=file+' · '+num('ctx')+' tokens por consulta · '+num('slots')+' simultânea(s) · '+get('kv')+' · '+activeRecords().length+' dispositivo(s)'
+ lock('simOptions',locked);lock('benchOptions',locked);lock('labChat',!st.Pronto)
+ for(const [id,k,title] of [['simulate','simulacao','Simular capacidade'],['benchmark','otimizacao','Iniciar otimização']]){
+  lock(id,locked&&op!==k)
+  $(id).textContent=op===k?'Interromper':title
+ }
+ const p=st.Simulacao
+ const sig=JSON.stringify(p)
+ if(sig!==simStamp){
+  simStamp=sig
+  const box=$('simResult');box.replaceChildren()
+  if(p){
+   box.append(elem('b',p.Alerta?'Margem insuficiente':'Dentro da estimativa',p.Alerta?'warning':'ontext'))
+   box.append(elem('p',p.Op.Arquivo+' · '+p.Op.Contexto+' × '+p.Op.Paralelo+' · '+p.Op.Cache+memInfo(p),'muted'))
+   for(const d of p.Nos){
+    const row=elem('div','','item')
+    row.append(elem('b',d.Nome+' · '+d.Dispositivo+' · '+d.Etapas+' etapas'),elem('div',budget(d),'muted'))
+    const bar=elem('progress');bar.max=Math.max(1,d.OrcamentoMiB);bar.value=d.CustoMiB;row.append(bar);box.append(row)
+   }
+   box.append(elem('small','Estimativa com margem. Reserve também '+fmt(p.Bytes/1073741824)+' GiB em disco no coordenador. Repita se a configuração mudar.'))
+  }
+ }
+ const e=st.Estudo,results=e?.Resultados||[],stamp2=JSON.stringify([e,locked])
+ if(stamp2===benchStamp)return
+ benchStamp=stamp2
+ $('trials').hidden=!e
+ $('telemetry').disabled=locked||!results.some(r=>r.Telemetria)
+ if(!e)return
+ $('method').textContent=(results.find(x=>x.Config.Arquivo)?.Config.Arquivo?.split(/[\\/]/).pop()||'')+' · '+e.Repeticoes+' repetições após aquecimento · '+e.Paralelo+' consulta(s) × '+e.Tokens+' tokens. A taxa inclui a entrada e a geração. A carga é medida à parte.'
+ $('probes').replaceChildren()
+ for(const s of e.Sondas||[]){
+  const box=elem('div','','item')
+  box.append(elem('b',s.Nome+' · '+(s.Modulo||'módulo automático')),elem('div',(s.Copia?'Cópia em RAM · '+fmt(s.Copia/1024)+' GiB/s':'Sem medição de cópia')+(s.RTT?' · ida e volta '+fmt(s.RTT/1000)+' ms':''),'muted'))
+  if(s.Trabalhadores)box.append(elem('div','Sonda com '+s.Trabalhadores+' tarefas · leitura '+(s.Leitura?fmt(s.Leitura/1024)+' GiB/s':'indisponível')+' · escrita '+(s.Escrita?fmt(s.Escrita/1024)+' GiB/s':'indisponível'),'muted'))
+  if(s.Acessos?.length)box.append(elem('div','Acessos dependentes · '+s.Acessos.map(x=>(x.KiB>=1024?(x.KiB/1024)+' MiB':x.KiB+' KiB')+' '+fmt(x.NS)+' ns').join(' · '),'muted'))
+  $('probes').append(box)
+ }
+ const root=$('ranking'),open=all('details[open]',root).map(x=>x.dataset.id)
+ root.replaceChildren()
+ const best=results.reduce((m,r)=>Math.max(m,r.Nota),0)||1
+ const rotulo=r=>{
+  if(r.Erro)return 'Sem medição'
+  if(!r.Nota)return 'Sem nota para o objetivo'
+  switch(e.Objetivo){
+   case 'duracao':return fmt(r.PrevisaoMS/1000)+' s estimados'
+   case 'primeiro':return fmt(r.PrimeiroMS)+' ms até o primeiro texto'
+   case 'p95':return fmt(r.P95MS)+' ms no p95'
+   case 'geracao':return fmt(r.GeracaoTPS)+' tokens/s na geração'
+   case 'threads':return fmt(r.Nota)+' tokens/s por thread'
+   case 'memoria':return fmt(r.Nota)+' tokens/s por GiB'
+   default:return fmt(r.Velocidade)+' tokens/s'
+  }
+ }
+ $('method').textContent+=' Objetivo selecionado · '+(Array.from($('goal').options).find(o=>o.value===(e.Objetivo||'vazao'))?.textContent||'vazão')+'.'
+ if(e.Objetivo==='duracao')$('method').textContent+=' Projeção para '+e.EntradaAlvo+' tokens de entrada e '+e.SaidaAlvo+' de saída.'
+ if(e.Confirmacao)$('method').textContent+=' '+e.Confirmacao
+ for(const [i,r] of [...results.entries()].sort((a,b)=>b[1].Nota-a[1].Nota)){
+  const row=elem('details','',i===e.Melhor?'item winner':'item'),title=elem('summary')
+  row.dataset.id=String(i);row.open=open.includes(String(i))
+  title.append(elem('b',(i===e.Melhor?'Escolhida · ':r.OutraPrecisao?'Só comparação · ':'')+r.Nome),elem('b',rotulo(r),r.Nota?'ontext':'warning'))
+  row.append(title)
+  if(r.Erro)row.append(elem('p',r.Erro,'warning'))
+  else{
+   if(r.PausaLocal>0)row.append(elem('p','Pausa térmica local durante o teste · '+fmt(r.PausaLocal)+' s','warning'))
+   if(r.EntradaReal)row.append(elem('p','Entrada de referência · '+fmt(r.EntradaReal)+' tokens','muted'))
+   const bar=elem('progress');bar.max=best;bar.value=r.Nota;row.append(bar)
+   row.append(elem('p','Por consulta · entrada '+(r.EntradaTPS?fmt(r.EntradaTPS):'—')+' tokens/s · geração '+(r.GeracaoTPS?fmt(r.GeracaoTPS):'—')+' tokens/s · p95 do primeiro texto '+fmt(r.P95MS)+' ms','muted'))
+   row.append(elem('p','Primeiro texto em '+fmt(r.PrimeiroMS)+' ms · carga em '+fmt(r.Carga)+' s ('+sent(r.Transferencia)+') · rede nas repetições '+sent(r.Trafego)+reducao(r.Trafego,r.Originais)+especulacao(r),'muted'))
+   row.append(elem('p','Mediana do lote '+fmt(r.Velocidade)+' tokens/s · amostras '+r.Amostras.map(fmt).join(' / '),'muted'))
+   const c=r.Config
+   row.append(elem('p',gb(r.DemandaMiB)+' estimados com margem · '+c.Paralelo+' simultânea(s) · '+(c.Cache||'f16')+(c.Economico?' · econômico':'')+extras(c)+(c.Antecipar?' · n-gramas':'')+(c.SaidaLocal?' · saída local solicitada':''),'muted'))
+   if(r.Micros)row.append(elem('p',Object.entries(r.Micros).map(([k,v])=>k+' · '+fmt(v/1000)+' ms').join(' / ')+' · somas por dispositivo com espera de rede'+(Object.keys(r.RedeEstimada||{}).length?' · parcela fixa estimada em '+fmt(Object.values(r.RedeEstimada).reduce((a,b)=>a+b,0)/1000)+' ms':''),'muted'))
+  }
+  for(const txt of r.Recursos||[])row.append(elem('p',txt,'muted'))
+  if(!r.Erro&&!locked){
+   const b=elem('button','Usar configuração','secondary mt')
+   b.onclick=()=>useTrial(r.Config);row.append(b)
+  }
+  root.append(row)
+ }
+}
+function useTrial(p){
+ if(p.Nos.some(x=>(x.Papel!=='off'||x.Reserva)&&!records.has(x.ID)))return err('Um dos PCs saiu. Repita a medição.')
+ for(const [id,r] of records){
+  const x=p.Nos.find(v=>v.ID===id)
+  assign(r,x||{Papel:'off'})
+  if(x)for(const [dev,w] of Object.entries(r.weights))w.value=x.Etapas?.[dev]||1
+ }
+ for(const [id,k] of Object.entries({file:'Arquivo',ctx:'Contexto',slots:'Paralelo',batch:'Lote',micro:'Micro',threshold:'Limiar'}))$(id).value=p[k]
+ $('split').value='manual';$('returnCPU').checked=!!p.SaidaLocal;$('kv').value=p.Cache||'f16';$('eco').checked=p.Economico;$('spec').checked=p.Antecipar;loadExtras(p)
+ $('risk').checked=false;$('recover').checked=p.Recuperar;$('balance').checked=false
+ invalidate();drawNodes();nav('model');scrollTo(0,0);act('planejar')
+}
+function renderPlan(){
+ planSummary()
+ const valid=(st.Pronto||planValid)&&!!st.Plano
+ $('size').hidden=!valid
+ if(valid)$('size').textContent=fmt(st.Plano.Bytes/1073741824)+' GiB · '+st.Plano.Partes+' arquivo(s) · '+(st.Plano.Blocos+1)+' etapas com a saída'+(st.Plano.Retorno?' na CPU local':'')+memInfo(st.Plano)
+ const arr=activeRecords(),a=st.Pronto?st.Ajuste:null
+ $('tuning').hidden=!a
+ $('proposal').textContent=a?.Mensagem||''
+ $('rebalance').hidden=!a?.Aplicavel
+ lock('rebalance',!!st.Operacao)
+ $('hint').textContent=a?.Mensagem||''
+ const sig=JSON.stringify([st.Pronto,valid,st.Operacao,get('split'),arr.map(x=>x.key),valid?st.Plano?.Nos:null,a])
+ if(sig===stamp)return
+ stamp=sig
+ const root=$('plan');root.replaceChildren()
+ if(!arr.length)root.append(elem('p','Selecione CPU ou GPU em pelo menos uma máquina.','muted'))
+ if(valid)arr.sort((a,b)=>st.Plano.Nos.findIndex(x=>x.Chave===a.key)-st.Plano.Nos.findIndex(x=>x.Chave===b.key))
+ for(const {r,dev,key,w} of arr){
+  const n=r.node,d=valid&&st.Plano.Nos.find(x=>x.Chave===key)
+  const row=elem('div','','item'),top=elem('div','','space')
+  top.append(elem('b',n.HW.Nome+' · '+(n.IP||'local')),elem('span',dev,'ontext'));row.append(top)
+  if(get('split')==='manual'&&!st.Pronto){
+   const l=elem('label','Etapas atribuídas','mt');l.append(w);w.disabled=!!st.Operacao;row.append(l)
+  }
+  if(d){
+   if(get('split')!=='manual')w.value=d.Etapas
+   const pred=elem('div','','predicted')
+   pred.append(elem('div',d.Etapas+(d.Etapas===1?' etapa · ':' etapas · ')+d.Threads+' threads de CPU · IDs '+d.IDs.join(', '),'muted mt'))
+   const bar=elem('progress');bar.max=st.Plano.Blocos+1;bar.value=d.Etapas;pred.append(bar)
+   pred.append(elem('small',budget(d),'muted'));if(d.Alerta)pred.append(elem('small','Pouca folga de memória estimada.','warning'))
+   if(a?.Micros?.[key])pred.append(elem('small',fmt(a.Micros[key]/1000)+' ms no lote'+(a.RedeEstimada?.[key]?' · parcela fixa de rede estimada em '+fmt(a.RedeEstimada[key]/1000)+' ms':'')+(a.Aplicavel?' · proposta de '+a.Etapas[key]+(a.Etapas[key]===1?' etapa':' etapas'):''),'ontext'))
+   row.append(pred)
+  }else row.append(elem('small',r.calc().total+' threads de CPU · '+gb(n.Livre)+' de RAM livre'))
+  root.append(row)
+ }
+}
+let lastRun=0
+function compare(){
+ const m=st.Medicao,p=st.Plano
+ if(!m||!p||lastRun===m.Numero)return
+ lastRun=m.Numero
+ const row=elem('details','','item'),summary=elem('summary'),top=elem('span','','space')
+ const title=p.Op.Arquivo.split(/[\\/]/).pop()
+ const speed=m.Interrompida||m.Perguntas!==m.Respostas?'Incompleta':fmt(m.Velocidade)+' tokens/s'
+ const roles=p.Nos.map(d=>d.Dispositivo+' × '+d.Etapas).join('  +  ')
+ top.append(elem('b',speed,'ontext'),elem('span',roles),elem('small',m.Tokens+' tokens em '+fmt(m.Segundos)+' s · '+m.Respostas+'/'+m.Perguntas+' respostas'))
+ summary.append(top);row.append(summary)
+ row.append(elem('p',title+' · '+p.Op.Paralelo+' simultânea(s) · contexto '+p.Op.Contexto+' · lote '+p.Op.Lote+' / '+p.Op.Micro+' · '+(p.Op.Cache||'f16')+(p.Op.Economico?' · econômico':'')+extras(p.Op)+(p.Op.Antecipar?' · n-gramas':''),'muted'))
+ row.append(elem('p','Limite '+m.Limite+' · semente '+m.Seed+' · temperatura '+m.Temperatura+' · top-p '+m.TopP,'muted'))
+ for(const d of p.Nos){
+  const node=records.get(d.ID)?.node,device=node?.HW.GPUs?.find(x=>x.ID===d.Dispositivo)?.Nome||node?.HW.CPU
+  row.append(elem('p',d.Nome+' · '+(node?.IP||'local')+' · '+device+' · '+d.Etapas+(d.Etapas===1?' etapa · ':' etapas · ')+d.Threads+' threads nos IDs '+d.IDs.join(', ')+(d.ID==='local'?'':' · '+sent(st.Trafego[d.ID]||0)),'muted'))
+ }
+ $('history').prepend(row);$('compare').hidden=false
+}
+on('clear',()=>{$('history').replaceChildren();$('compare').hidden=true})
+function answers(){
+ compare()
+ const list=st.Respostas||[],runs=$('runs')
+ $('capacity').textContent=st.Pronto?'Até '+st.Plano.Op.Paralelo+' consulta(s) simultânea(s). As demais aguardam na fila.':'Carregue um modelo para enviar.'
+ $('stats').hidden=!st.Resumo;$('stats').textContent=st.Resumo
+ $('traffic').textContent=Object.entries(st.Trafego||{}).map(([id,v])=>(records.get(id)?.node.IP||'Auxiliar')+' · '+sent(v)+reducao(v,st.Originais?.[id])).join('  /  ')
+ if(!list.length){
+  const msg=st.Pronto?'Modelo pronto. Envie sua primeira pergunta.':'Aguardando o carregamento do modelo.'
+  if(runs.textContent!==msg)runs.replaceChildren(elem('div',msg,'panel'));return
+ }
+ if(!runs.querySelector('.answer')||runs.children.length!==list.length){
+  runs.replaceChildren()
+  list.forEach((x,i)=>{
+   const row=elem('div','','panel')
+   row.innerHTML='<div class="space"><b></b><button class="secondary">Copiar</button></div><p class="ask mt"></p><div class="answer"></div><small></small>'
+   row.querySelector('button').onclick=()=>copy(st.Respostas[i].Texto,row.querySelector('button'))
+   runs.append(row)
+  })
+ }
+ list.forEach((x,i)=>{
+  const row=runs.children[i],output=row.querySelector('.answer')
+  row.querySelector('b').textContent=(i+1)+' · '+x.Estado
+  row.querySelector('p').textContent=x.Pergunta
+  if(output.textContent!==x.Texto){output.textContent=x.Texto;output.scrollTop=output.scrollHeight}
+  row.querySelector('small').textContent=x.Dados.Reutilizada?'Resposta do cache da sessão':x.Dados.Segundos?x.Dados.Tokens+' tokens · '+fmt(x.Dados.Velocidade)+' tokens/s · primeiro texto em '+fmt(x.Dados.PrimeiroMS)+' ms · '+fmt(x.Dados.Segundos)+' s'+especulacao(x.Dados)+(st.Plano?.Op.Duplo?' · instância '+x.Dados.Instancia:''):''
+ })
+}
+function apply(v){
+ st=v
+ const op=v.Operacao,join=v.Modo==='auxiliar',open=v.Modo==='central',locked=!!op||v.Pronto
+ if(join)aux=true;else if(open||v.Pronto)aux=false
+ $('event').hidden=!v.Evento;$('event').textContent=v.Evento
+ if(!v.Pronto&&!op&&!v.Plano)planValid=false
+ nav(tab)
+ const active=v.Pronto||open||v.Conectado
+ $('badge').textContent=join?(v.Conectado?'Conectado':'Conectando'):v.Pronto?'Modelo pronto':open?'Sessão aberta':'Uso local'
+ $('badge').classList.toggle('on',active)
+ $('status').textContent=v.Status+(op==='otimizacao'&&v.Nos.length>1?' · '+sent(v.Nos.reduce((acc,x)=>acc+x.Bytes,0))+' na rede desde o início do estudo':'');$('status').classList.toggle('busy',!!op)
+ const t=v.Termico
+ if(t?.Sensor)$('status').textContent+=' · '+t.Sensor+' local '+(t.Atual?fmt(t.Atual)+' °C':'indisponível')+' · pico '+fmt(t.Pico)+' °C · '+t.Pausas+' pausa(s) em '+fmt(t.Segundos)+' s'+(t.Pausados?' · resfriando':'')
+ lock('coord',join);lock('aux',open||locked)
+ lock('limits',join);$('join').textContent=join?'Desconectar':'Conectar ao coordenador'
+ $('activity').textContent=v.Atividade||'Em espera'
+ $('localData').textContent=gb(v.Nos[0].Livre)+' livres · '+sent(v.Nos[0].Bytes)+' via TLS'
+ lock('ip',open||locked);lock('create',locked||(!open&&!get('ip')));lock('copy',!open)
+ $('create').textContent=open?'Encerrar sessão':'Criar sessão';$('invite').value=v.Convite
+ for(const id of ['all','only','restore','hybrid','threshold','balance','recover','risk'])lock(id,locked)
+ if(v.Arquivo&&latestPath!==v.Arquivo){$('file').value=v.Arquivo;latestPath=v.Arquivo}
+ if(v.Pronto){
+  const p=v.Plano.Op
+  $('returnCPU').checked=!!p.SaidaLocal;$('kv').value=p.Cache||'f16';$('eco').checked=p.Economico;$('spec').checked=p.Antecipar;loadExtras(p);$('recover').checked=p.Recuperar;$('risk').checked=p.AceitarRisco;$('balance').checked=p.Reequilibrar;$('threshold').value=p.Limiar
+  for(const [id,k] of Object.entries({file:'Arquivo',split:'Divisao',ctx:'Contexto',slots:'Paralelo',batch:'Lote',micro:'Micro'}))$(id).value=p[k]
+ }
+ for(const [id,r] of records)if(!v.Nos.some(n=>n.ID===id)){r.el.remove();records.delete(id);stamp='';if(r.config().Papel!=='off')planValid=false}
+ for(const n of v.Nos){
+  const r=records.get(n.ID)||nova(n)
+  if(v.Pronto){
+   assign(r,v.Plano.Op.Nos.find(x=>x.ID===n.ID)||{Papel:'off'})
+   for(const d of v.Plano.Nos.filter(x=>x.ID===n.ID)){if(r.weights[d.Dispositivo])r.weights[d.Dispositivo].value=d.Etapas}
+  }
+ }
+ drawNodes();renderPlan();answers();lab(locked,op)
+ $('transfer').hidden=!['carga','recuperacao','ajuste','otimizacao'].includes(op)||!v.Nos.some(x=>x.ID!=='local')
+ if(!$('transfer').hidden)$('transfer').textContent='Tráfego acumulado durante a sessão de cálculo · '+v.Nos.filter(x=>x.ID!=='local').map(x=>x.HW.Nome+' '+sent(x.Bytes)).join(' / ')
+ for(const id of ['prefill','prefix','linkMbps','strict','nopoll','memo','sumtime','zip','repack','dual','draft','proposals','kv','eco','spec','returnCPU','file','split','ctx','slots','batch','micro','folder','models'])lock(id,locked)
+ $('download').textContent=op==='download'?'Pausar':'Baixar';lock('download',locked&&op!=='download')
+ lock('load',op&&!['carga','recuperacao','ajuste'].includes(op));$('toModel').textContent=v.Pronto?'Ver modelo →':'Configurar modelo →';$('load').textContent=['carga','recuperacao','ajuste'].includes(op)?'Cancelar carga':v.Pronto?'Descarregar modelo':'Carregar modelo'
+ lock('preview',locked);lock('tochat',!v.Pronto);lock('send',(!v.Pronto&&op!=='pergunta')||!!op&&op!=='pergunta');$('send').textContent=op==='pergunta'?'Parar':'Enviar'
+}
+async function refresh(){
+ clearTimeout(timer);if(done)return
+ let seq=++serial
+ try{const state=await api('estado');if(seq===serial&&!done)apply(state)}
+ catch(e){if(!done)err('Falha ao consultar o painel. '+e.message)}
+ if(!done&&seq===serial)timer=setTimeout(refresh,st?.Operacao?350:1100)
+}
+function config(){
+ const Nos=[...records.values()].map(r=>r.config())
+ if(Nos.some(x=>!x.Papel))throw Error('Escolha pelo menos um dispositivo em Personalizar ou deixe o PC em espera.')
+ if(Nos.some(x=>!x.Cores.length&&(x.ID==='local'||x.Papel!=='off'||x.Reserva)))throw Error('Selecione pelo menos um núcleo para cada processo.')
+ return {Nos,Residente:$('resident').checked,LinkMbps:num('linkMbps'),ThreadsEntrada:num('prefill'),PrefixoMiB:num('prefix'),FixarCPU:$('strict').checked,SemEspera:$('nopoll').checked,PriorizarSoma:$('sumtime').checked,Memorizar:$('memo').checked,Comprimir:$('zip').checked,Reempacotar:$('repack').checked,Duplo:$('dual').checked,Rascunho:get('draft').trim(),Propostas:num('proposals'),SaidaLocal:$('returnCPU').checked,Cache:get('kv'),Economico:$('eco').checked,Antecipar:$('spec').checked,Recuperar:$('recover').checked,AceitarRisco:$('risk').checked,Reequilibrar:$('balance').checked,Limiar:num('threshold'),Arquivo:get('file'),Divisao:get('split'),Contexto:num('ctx'),Paralelo:num('slots'),Lote:num('batch'),Micro:num('micro')}
+}
+async function act(Acao,fields={}){
+ if(working||done)return
+ working=true;err()
+ try{
+  let p={Acao,...fields}
+  if(['planejar','carregar'].includes(Acao))p.Config=config()
+  if(Acao==='sair'){done=true;clearTimeout(timer);sessionStorage.removeItem('trio')}
+  try{await api('acao',p)}catch(e){
+   if(e.message.startsWith('RAM:')){if(!confirm(e.message.slice(5)))return;await api('acao',{...p,Continuar:true})}
+   else throw e
+  }
+  if(['planejar','carregar'].includes(Acao))planValid=true
+  if(['descarregar','encerrar','baixar','otimizar'].includes(Acao))planValid=false
+  }catch(e){if(['planejar','carregar'].includes(Acao))planValid=false;if(!done){err(e.message);$('error').scrollIntoView({block:'nearest'})}}
+ finally{
+  working=false
+  if(done){document.querySelector('main').textContent='Painel encerrado. Você pode fechar esta aba.';$('quit').disabled=true}
+  else await refresh()
+ }
+}
+function assign(r,v){
+ const q=r.q
+ q('role').value=v.Reserva?'res:'+v.Reserva:v.Papel
+ if(!q('role').value){
+  const set=String(v.Papel).split(',')
+  if(!v.Reserva&&set.every(x=>r.devices.includes(x))){
+   q('role').value='custom'
+   all('input',r.picks).forEach(x=>x.checked=set.includes(x.value))
+  }else q('role').value='off'
+ }
+ if(v.Cores){
+  all('input',q('core')).forEach(i=>i.checked=v.Cores.includes(+i.value))
+  q('smt').checked=!!v.SMT&&!q('smt').disabled;q('per').value=v.PorNucleo;q('threads').value=v.Threads;for(const [dev,w] of Object.entries(r.weights))w.value=v.Etapas?.[dev]||v.Peso||1
+ }
+}
+const bools=['resident','strict','nopoll','sumtime','memo','zip','repack','dual','recover','balance','eco','spec','returnCPU']
+const prefs=['goal','targetIn','targetOut','linkMbps','prefill','prefix','draft','proposals','kv','threshold','file','ctx','slots','batch','micro','split','temp','tokens','topP','seed']
+$('diskCache').onchange=()=>{$('keepCache').disabled=!$('diskCache').checked;if(!$('diskCache').checked)$('keepCache').checked=false}
+function exportProfile(){
+ const data={Versao:7,Opcoes:Object.fromEntries(bools.map(id=>[id,$(id).checked])),Ajustes:Object.fromEntries(prefs.map(id=>[id,get(id)])),PCs:[...records.values()].map(r=>({Nome:r.node.HW.Nome,SO:r.node.HW.SO,IP:r.node.IP,Local:r.node.ID==='local',Ajustes:{...r.config(),ID:undefined}}))}
+ const link=elem('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='TrioIA-perfil.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+}
+on('telemetry',()=>{
+ const rows=(st.Estudo?.Resultados||[]).filter(r=>r.Telemetria).map(r=>JSON.stringify(r.Telemetria))
+ if(!rows.length)return
+ const link=elem('a');link.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'application/x-ndjson'}));link.download='TrioIA-CPU-'+Date.now()+'.jsonl';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+})
+on('save',exportProfile);on('restore',()=>$('profile').click())
+$('profile').onchange=async e=>{
+ try{
+  const cfg=JSON.parse(await e.target.files[0].text())
+  if(![2,3,4,5,6,7].includes(cfg.Versao)||!Array.isArray(cfg.PCs)||!cfg.Ajustes)throw Error()
+  $('risk').checked=false
+  for(const id of bools)$(id).checked=cfg.Opcoes?.[id]===true
+  $('linkMbps').value=0;$('prefix').value=0;$('prefill').value=0;$('draft').value='';$('proposals').value=3;$('kv').value='f16';for(const id of prefs)if(id in cfg.Ajustes)$(id).value=cfg.Ajustes[id]
+  $('goal').onchange()
+  for(const r of records.values()){
+   let found=cfg.PCs.filter(x=>x.Nome===r.node.HW.Nome&&x.SO===r.node.HW.SO&&x.Local===(r.node.ID==='local'))
+   if(found.length>1)found=found.filter(x=>x.IP===r.node.IP)
+   assign(r,found.length===1?found[0].Ajustes:{Papel:'off'})
+  }
+  invalidate();drawNodes();err('Perfil importado. Revise as funções e os núcleos. Máquinas sem correspondência ficam em espera.')
+ }catch(e){err('Perfil de configuração inválido.')}finally{$('profile').value=''}
+}
+async function copy(text,btn){const before=btn.textContent;try{await navigator.clipboard.writeText(text);btn.textContent='Copiado';setTimeout(()=>btn.textContent=before,1200)}catch{err('Selecione o texto e copie com Ctrl+C.')}}
+for(const b of all('[data-tab],[data-goto]'))b.onclick=()=>{err();nav(b.dataset.tab||b.dataset.goto);scrollTo(0,0)}
+on('copy',()=>copy(st.Convite,$('copy')))
+on('coord',()=>{aux=false;nav('machines')});on('aux',()=>{aux=true;nav('machines')})
+on('join',()=>{
+ if(st.Modo)return act('encerrar')
+ const Cores=selected($('shareCores')).map(Number)
+ if(!Cores.length||num('limit')<1)return err('Selecione núcleos e um limite positivo.')
+ act('entrar',{CacheDisco:$('diskCache').checked,ManterCache:$('keepCache').checked,Nuvem:$('cloud').checked,Convite:get('joinCode'),Cores,GPUs:selected($('shareGPU')),Limite:num('limit')})
+})
+on('create',()=>act(st.Modo?'encerrar':'criar',{IP:get('ip')}))
+on('simulate',()=>{
+ if(st.Operacao)return act('parar')
+ try{
+  const mem=get('hyp').trim(),Memorias=mem?mem.split(/\s+/).map(x=>Math.round(+x.replace(',','.')*1024)):[]
+  if(Memorias.some(n=>!Number.isSafeInteger(n)||n<=0))throw Error('Informe valores positivos em GiB, separados por espaços.')
+  act('simular',{Config:config(),Modelo:num('simModel'),Memorias})
+ }catch(e){err(e.message)}
+})
+on('benchmark',()=>{
+ if(st.Operacao)return act('parar')
+ try{
+  const Multiplicadores=get('factors').trim().split(/[\s,]+/).map(Number)
+  if(Multiplicadores.some(x=>!Number.isInteger(x)||x<1||x>512))throw Error('Use multiplicadores inteiros de 1 a 512.')
+  const Teste={EntradaAlvo:num('targetIn'),SaidaAlvo:num('targetOut'),Confirmar:$('confirmBest').checked,Vizinhos:$('nearby').checked,CompararCarga:$('checkLoad').checked,CompararMicro:$('checkMicro').checked,Neural:$('neural').checked,Objetivo:get('goal'),Busca:num('bayes'),CompararFases:$('checkPhases').checked,CompararAfinidade:$('checkSMT').checked,CompararLeitura:$('checkRead').checked,CompararRede:$('compareZip').checked,CompararDuplo:$('compareDual').checked,CompararRascunho:$('compareDraft').checked,CompararRepack:$('compareRepack').checked,CompararFila:$('compareSerial').checked,CompararLotes:$('checkBatches').checked,MaxTestes:num('maxTrials'),Repeticoes:num('reps'),Tokens:num('sampleTokens'),Multiplicadores,Aplicar:$('applyBest').checked,Alternativas:$('alternatives').checked,CompararCache:$('compareCache').checked,Especular:$('compareSpec').checked}
+  if($('testRisk').checked&&!confirm('Testar mesmo com alerta pode esgotar a memória das máquinas e interromper outros programas. Continuar?'))return
+  act('otimizar',{Config:config(),Teste,Continuar:$('testRisk').checked})
+ }catch(e){err(e.message)}
+})
+on('preview',()=>act('planejar'))
+on('rebalance',()=>act('equilibrar'))
+$('goal').onchange=()=>{$('duracaoFields').hidden=get('goal')!=='duracao'}
+on('hybrid',()=>{for(const r of records.values())r.q('role').value=r.devices.join(',');invalidate();drawNodes()})
+on('load',()=>act(st.Operacao?'parar':st.Pronto?'descarregar':'carregar'))
+on('download',()=>{latestPath='';act(st.Operacao?'parar':'baixar',{Modelo:num('models'),Pasta:get('folder')})})
+on('sample',()=>{$('multi').checked=true;$('ask').value='Qual é a capital do Brasil?\nQuanto é 13 vezes 7?\nResuma em uma frase a função de uma CPU.'})
+on('send',()=>{
+ if(st.Operacao)return act('parar')
+ const Perguntas=$('multi').checked?get('ask').split(/\r?\n/).filter(t=>t.trim()):[get('ask')]
+ act('perguntar',{Perguntas,Geracao:{Tokens:num('tokens'),Temperatura:num('temp'),TopP:num('topP'),Seed:num('seed'),Sistema:get('system')}})
+})
+for(const id of ['only','all'])on(id,()=>{for(const r of records.values())r.q('role').value=id==='all'||r.node.ID==='local'?'CPU':'off';invalidate();drawNodes()})
+on('quit',()=>{if(!st?.Modo&&!st?.Operacao&&!st?.Pronto||confirm('Sair e encerrar todo o processamento desta sessão?'))act('sair')})
+$('modelFields').oninput=e=>{if(!['models','folder'].includes(e.target.id))invalidate()}
+$('ask').onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter'&&!$('send').disabled)$('send').click()}
+async function init(){
+ info=await api('info')
+ if(!info.Local.Cores?.length)throw Error('Sem núcleos acessíveis. Confira a afinidade e as permissões do processador.')
+ for(const ip of info.IPs||[])$('ip').add(new Option(ip,ip))
+ $('ip').add(new Option('Túnel SSH · 1 auxiliar','TUNEL'))
+ if(!info.IPs?.length)$('nethelp').textContent='Sem IPv4 privado. Use o modo local ou um túnel SSH configurado.'
+ const tip=elem('p','Túnel SSH exige encaminhamento local da porta 49327 no auxiliar para 127.0.0.1:49327 do coordenador. Veja o guia.','muted mt')
+ $('nethelp').after(tip);$('ip').onchange=()=>tip.hidden=get('ip')!=='TUNEL';$('ip').onchange()
+ $('myCPU').textContent=info.Local.CPU
+ cores($('shareCores'),info.Local)
+ for(const g of info.Local.GPUs||[])checkbox($('shareGPU'),g.Nome,g.ID)
+ if(!$('shareGPU').children.length)$('shareGPU').textContent='Nenhuma GPU Vulkan detectada'
+ if(info.Local.SO==='windows')$('file').placeholder='D:\\Modelos\\modelo.gguf'
+ info.Catalogo.forEach((m,i)=>{for(const id of ['models','simModel'])$(id).add(new Option((m.Nome.startsWith('MoE-')?'Qwen3 30B A3B · MoE '+(m.Nome==='MoE-Q4'?'Q4_K_M':'IQ2_XXS'):'Qwen2.5 '+(m.Nome==='32-IQ2'?'32B IQ2_XXS':m.Nome+'B Q4_K_M'))+' · '+(i?fmt(m.Tamanho/1e9)+' GB':'491 MB'),i))})
+ $('simModel').value='4'
+ await refresh()
+}
+init().catch(e=>err(e.message+' Abra o endereço completo indicado no terminal do Trio IA.'))
+</script>
+</body></html>

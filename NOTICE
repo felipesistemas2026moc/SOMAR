@@ -1,0 +1,7 @@
+SOMAR — Self-Optimizing Matrix Algebra Runtime
+Copyright 2026 Felipe Sistemas
+
+Original SOMAR and historical Trio IA sources are licensed under MIT.
+Third-party components remain under their respective licenses. The release
+packages include notices for the bundled runtime components. Model weights
+are not included and are governed by the publisher of each model.

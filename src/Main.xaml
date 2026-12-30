@@ -1,0 +1,209 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Trio IA  •  Rede de inferência" Width="1110" Height="800" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
+  Background="#F1F5F9" Foreground="#182C41" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="#52677D"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="18"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Small}">
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#324E68"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#086C61"/><Setter Property="Foreground" Value="White"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="15,8"/><Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Name="Btn" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0" Padding="{TemplateBinding Padding}" CornerRadius="7">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Btn" Property="Opacity" Value="0.85"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Btn" Property="Opacity" Value="0.68"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Btn" Property="Background" Value="#E4EBF0"/><Setter Property="Foreground" Value="#677C90"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Foreground" Value="#14574F"/><Setter Property="Background" Value="#DFF2EF"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#52677D"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="Badge" Padding="18,8" CornerRadius="6" Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Badge" Property="Background" Value="#EDF5FA"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Badge" Property="Background" Value="#14314C"/><Setter Property="Foreground" Value="White"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".52"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Panel" TargetType="Border">
+      <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D8E3EC"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="19,15"/><Setter Property="CornerRadius" Value="11"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="BorderBrush" Value="#BDCCD9"/><Setter Property="Foreground" Value="#182C41"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="9,6"/>
+      <Setter Property="MinHeight" Value="36"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+        <Border Name="Field" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="6">
+          <ScrollViewer Name="PART_ContentHost"/>
+        </Border>
+        <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="#0A897B"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#C0CFDE"/><Setter Property="Padding" Value="8,5"/>
+      <Setter Property="Foreground" Value="#18344C"/><Setter Property="MinHeight" Value="35"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+        <Grid>
+          <ToggleButton x:Name="Toggle" ClickMode="Press" Cursor="Hand" Focusable="False" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+              <Border Name="Frame" Background="White" CornerRadius="6" BorderBrush="#BDCCD9" BorderThickness="1">
+                <Path Stroke="#4A6478" StrokeThickness="1.6" StrokeLineJoin="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Margin="0,0,11,0"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#0B796B"/></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#F4FAF9"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate></ToggleButton.Template>
+          </ToggleButton>
+          <ContentPresenter Margin="10,4,30,4" Name="Selection" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
+            <Border Margin="0,3,0,0" BorderBrush="#BDCCD9" BorderThickness="1" Background="White" Padding="4" CornerRadius="6" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="245">
+              <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".70"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Padding" Value="7,6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+  </Window.Resources>
+  <ScrollViewer Name="Viewport" Background="#F1F5F9" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid Name="Page" MinWidth="960" MaxWidth="1300">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Border Background="#10283E" Padding="25,13">
+        <DockPanel>
+          <Button Name="Help" DockPanel.Dock="Right" Content="Como usar" Background="#28445B" Margin="20,0,0,0"/>
+          <ComboBox DockPanel.Dock="Right" Name="Threads" MinWidth="68" ToolTip="Quantidade de threads solicitada ao motor deste computador"/>
+          <TextBlock DockPanel.Dock="Right" Foreground="#C6D7E6" Text="Threads de CPU" ToolTip="Quantidade de threads solicitada neste PC. Comece com metade dos processadores lógicos." Margin="0,0,10,0" FontSize="13"/>
+          <StackPanel Orientation="Horizontal">
+            <Canvas Name="Mark" Width="40" Height="40">
+              <Path Stroke="#6DE0CA" StrokeThickness="3" Data="M20,7 L6,31 34,31 Z" StrokeLineJoin="Round"/>
+              <Ellipse Width="12" Height="12" Canvas.Left="14" Canvas.Top="1" Fill="#FFF"/>
+              <Ellipse Width="12" Height="12" Canvas.Left="0" Canvas.Top="25" Fill="#6DE0CA"/>
+              <Ellipse Width="12" Height="12" Canvas.Left="28" Canvas.Top="25" Fill="#6DE0CA"/>
+            </Canvas>
+            <TextBlock Text="Trio IA" FontSize="25" FontWeight="SemiBold" Foreground="White" Margin="13,0,16,0"/>
+            <TextBlock Text="Inferência em rede local" Foreground="#BAD0E1" FontSize="14"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <DockPanel Grid.Row="1" Margin="24,15,24,13">
+        <Border DockPanel.Dock="Left" Background="#DFE8F0" CornerRadius="9" Padding="3">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Name="MainRole" Content="Coordenador" IsChecked="True"/>
+            <RadioButton Name="AuxRole" Content="Auxiliar"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Name="LocalInfo" Style="{StaticResource Label}" HorizontalAlignment="Right" Margin="14,0,0,0"/>
+      </DockPanel>
+      <Grid Name="MainPanel" Grid.Row="2" Margin="24,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Border Style="{StaticResource Panel}">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Name="Total" DockPanel.Dock="Right" Foreground="#0B7063" FontWeight="SemiBold"/>
+              <TextBlock Text="1    Conecte os três computadores" Style="{StaticResource Heading}"/>
+            </DockPanel>
+            <DockPanel Margin="0,11,0,9">
+              <ComboBox Name="Ip" Width="165" ToolTip="Selecione o IPv4 da rede interna" Margin="0,0,9,0"/>
+              <Button Name="StartHub" Content="Criar sessão" Margin="0,0,12,0" MinWidth="125"/>
+              <Button Name="Copy" Style="{StaticResource Secondary}" DockPanel.Dock="Right" Content="Copiar" Margin="9,0,0,0"/>
+              <TextBox Name="Invite" FontFamily="Consolas" FontSize="14" IsReadOnly="True" Background="#F3F7FA" ToolTip="Copie o endereço e o código completo para os dois auxiliares."/>
+            </DockPanel>
+            <TextBlock Name="Hint" Style="{StaticResource Small}" Text="Escolha o IP desta rede. Nos outros PCs, abra o mesmo programa e selecione Auxiliar."/>
+          </StackPanel>
+        </Border>
+        <UniformGrid Name="Machines" Rows="1" Columns="3" Grid.Row="1" Margin="0,12"/>
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="43*"/><ColumnDefinition Width="57*"/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Panel}" Margin="0,0,6,0">
+            <StackPanel>
+              <DockPanel>
+                <Button Name="Browse" Content="Abrir GGUF" DockPanel.Dock="Right" Style="{StaticResource Secondary}" MinHeight="30" Padding="11,5"/>
+                <TextBlock Text="2    Escolha o modelo" Style="{StaticResource Heading}"/>
+              </DockPanel>
+              <TextBlock Style="{StaticResource Small}" Margin="0,11,0,6" Text="Ou baixe do Hugging Face  ·  Q4_K_M"/>
+              <DockPanel>
+                <Button Name="Download" Content="Baixar" DockPanel.Dock="Right" Background="#28445B" Margin="8,0,0,0" Padding="11,7"/>
+                <ComboBox Name="Presets" FontSize="13"/>
+              </DockPanel>
+              <TextBlock Name="File" TextTrimming="CharacterEllipsis" Text="Nenhum modelo selecionado" Margin="0,10,0,6" Foreground="#086C61" FontWeight="SemiBold"/>
+              <Grid Margin="0,4,0,12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="115"/></Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,10,0">
+                  <TextBlock Text="Divisão das camadas" Style="{StaticResource Label}" Margin="0,0,0,5"/>
+                  <ComboBox Name="Split" SelectedIndex="0"><ComboBoxItem>Por RAM livre</ComboBoxItem><ComboBoxItem>Partes iguais</ComboBoxItem></ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="Contexto" Style="{StaticResource Label}" Margin="0,0,0,5"/>
+                  <ComboBox Name="Context"/>
+                </StackPanel>
+              </Grid>
+              <Button Name="Load" Content="Carregar nos três PCs"/>
+              <ProgressBar Height="4" Name="Bar" Margin="0,10,0,7" Foreground="#0EB39C" BorderThickness="0" Background="#E4EDF2" Maximum="100"/>
+              <TextBlock Name="Progress" Style="{StaticResource Small}" Text="Para o primeiro teste, use o modelo de 491 MB."/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="6,0,0,0">
+            <Grid>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <DockPanel>
+                <Button Name="CopyAnswer" DockPanel.Dock="Right" Content="Copiar resposta" Padding="11,5" MinHeight="30" Style="{StaticResource Secondary}"/>
+                <TextBlock Text="3    Teste a inferência" Style="{StaticResource Heading}"/>
+              </DockPanel>
+              <TextBox Grid.Row="1" Name="Answer" IsReadOnly="True" TextWrapping="Wrap" MinHeight="132" Padding="13,10" Margin="0,11,0,9" FontSize="15" VerticalContentAlignment="Top" Background="#F5F8FA" BorderBrush="#E3EAF1" VerticalScrollBarVisibility="Auto" Text="A resposta será exibida aqui depois que o modelo estiver distribuído entre os três PCs."/>
+              <TextBlock Name="Stats" Grid.Row="2" Style="{StaticResource Small}" Text="Cada pergunta inicia uma consulta independente." Margin="0,0,0,9"/>
+              <DockPanel Grid.Row="3">
+                <Button DockPanel.Dock="Right" Name="Send" Content="Enviar" Margin="10,0,0,0" MinWidth="85"/>
+                <TextBox Name="Prompt" TextWrapping="Wrap" Height="65" AcceptsReturn="True" MaxLength="8192" VerticalScrollBarVisibility="Auto" Text="Qual é a capital do Brasil? Responda em português." ToolTip="Ctrl + Enter para enviar"/>
+              </DockPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </Grid>
+      <Grid Name="AuxPanel" Visibility="Collapsed" Grid.Row="2" Margin="24,0">
+        <Border Style="{StaticResource Panel}" Padding="31,29" VerticalAlignment="Center" Width="730">
+          <StackPanel>
+            <TextBlock Text="Participar como auxiliar" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock Text="Este PC vai processar parte do modelo usando CPU e RAM. Você só precisa do convite do coordenador. O arquivo GGUF fica no outro PC." Style="{StaticResource Small}" FontSize="15" Margin="0,9,0,21"/>
+            <TextBlock Text="Convite da sessão" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+            <TextBox Name="JoinCode" FontFamily="Consolas" FontSize="16" MaxLength="100" Height="43"/>
+            <TextBlock Style="{StaticResource Small}" Text="Cole o IP e o código juntos. Aceite convites apenas de um PC de confiança." Margin="0,8,0,15"/>
+            <Button Name="Join" Content="Conectar ao coordenador" Height="43"/>
+            <Border Margin="0,21,0,0" Background="#F0F6F8" Padding="17" CornerRadius="8">
+              <StackPanel>
+                <TextBlock Name="WorkerState" FontWeight="SemiBold" TextWrapping="Wrap" Text="Aguardando convite"/>
+                <TextBlock Name="WorkerData" Style="{StaticResource Small}" Margin="0,7,0,0" Text="O processamento começa quando o coordenador carrega o modelo."/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <DockPanel Grid.Row="3" Margin="26,13,26,15">
+        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" Text="Trio IA  0.1  •  llama.cpp b13801"/>
+        <TextBlock Style="{StaticResource Small}" Text="Piloto experimental. Use uma rede isolada, três PCs de confiança e dados de teste."/>
+      </DockPanel>
+    </Grid>
+  </ScrollViewer>
+</Window>
