@@ -28,6 +28,22 @@ The combined profile changes more than one variable. In isolation, the 54/54 cut
 
 First preparation after server model verification took 31.49 s in one session and 6.15 s with a reused calibration. Initial transfers can cost much more. We did not obtain Windows CPU temperatures. These are short observations with limited repetitions, no single-host control in this comparison and no estimate of sustained speed. We have no general accuracy, energy or Wi-Fi result for this profile.
 
+## Could dedicated GPUs change the result?
+
+**The most promising case to test is a model that spills out of one card's VRAM.** A second GPU could keep the remaining weights resident. A useful comparison is the fastest single GPU with CPU offload versus two GPUs holding separate partitions, with the same quantization, context and prompt. If the whole model fits one card, include that single-card control too. The extra synchronization may outweigh the work saved.
+
+| First-layer gate projection, 8,192 × 5,120 | Warm time |
+| --- | ---: |
+| Intel UHD 630, explicit copies | 2.824 ms |
+| Intel UHD 630, shared virtual memory | 2.512 ms |
+| i5-8400, six CPU threads | 0.846 ms |
+
+Shared buffers cut 11.1% from the GPU path in this one operation. The GPU received a prequantized input and the CPU timing included quantization. Both produced matching results on the seven test vectors. Changing GPU weight access from strided to contiguous reduced a separate measurement from 8.065 to 2.822 ms. Neither experiment establishes an end-to-end GPU speedup. Splitting rows between this iGPU and six CPU threads gave no consistent advantage.
+
+[OpenCL lab](../research/igpu_lab.py) requires unified memory with fine-grained SVM buffers. [The original measurements](SOMAR-MATRIX.pt-BR.md#cpu-gpu-e-memória-compartilhada) include the test commands. The Matrix chat path here runs on CPUs. **Dedicated GPU execution of this split is an open research question.**
+
+A practical contribution would be a controlled experiment on discrete GPUs in a runtime that already supports the devices, or a backend for Matrix. Please identify the runtime. First measure a single card, then two cards on one host if available, then two hosts. Vary one factor per comparison. Separate GPU compute from host copies and network waits, record peak VRAM per device and report time to first token, decode, complete task time and output agreement. Test both a model that fits and a larger one that spills. Keep each model fixed within its own comparison. [Join the discussion](https://github.com/felipesistemas2026moc/SOMAR/discussions/1).
+
 ## Set up a private lab
 
 1. Read [the network and data boundaries](../SECURITY.md). Use authorized, isolated hosts. The Windows installer is unsigned and per user. Download it and `SHA256SUMS` from the release. Run `Get-FileHash .\SOMAR-Matrix-1.3.0-rc1-x64.exe -Algorithm SHA256` in PowerShell and compare the digest before installing. The tested machines support AVX2, FMA and F16C.

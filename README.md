@@ -14,6 +14,8 @@ What happens if both PCs work on the same layer of a dense 32B model? On an i5-8
 
 Use **Windows · Server → Equilíbrio → 1,024 tokens** to try the fastest decode profile in that comparison. The first setup still needs a Linux source for the exact weights and an authorized Windows Server. Matrix is a separate, unsigned research build. For a single PC, general GGUF use or the cross-platform manager, start with **Studio 0.9** below.
 
+**Could two GPUs beat one when a model spills out of VRAM?** We measured an 11.1% reduction in one integrated GPU operation using shared buffers. Six CPU threads were still faster on that operation. We are looking for dedicated GPU experiments that measure a complete answer, including copies and network waits. [GPU results and proposed tests](docs/MATRIX.md#could-dedicated-gpus-change-the-result) · [Join the discussion](https://github.com/felipesistemas2026moc/SOMAR/discussions/1)
+
 **Join the experiment.** A single computer is enough to help. [Run a local baseline](CONTRIBUTING.md), share a reproducible result, translate the interface or help us understand a regression. Reports of slower configurations are especially useful.
 
 ## What changed in 0.9
