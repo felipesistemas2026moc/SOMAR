@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trio IA · Gerenciador de inferência</title>
+<title>SOMAR · Gerenciador de inferência</title>
 <style>
 :root{--ink:#102b40;--slate:#516b80;--line:#d5e1e9;--green:#006d5e;--light:#e0f3ef}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -61,7 +61,7 @@ fieldset{min-width:0;margin:0;padding:0;border:0}footer{padding:10px 0 24px}#his
 <body>
 <header><div class="top">
 <svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><path d="M24 8L7 37H41Z" fill="none" stroke="#70e1c8" stroke-width="3.5"/><circle cx="24" cy="8" r="7" fill="white"/><circle cx="7" cy="37" r="7" fill="#70e1c8"/><circle cx="41" cy="37" r="7" fill="#70e1c8"/></svg>
-<strong>Trio IA</strong><small>Gerenciador de inferência</small><div class="grow"></div>
+<strong>SOMAR Studio</strong><small>Gerenciador de inferência</small><div class="grow"></div>
 <div class="group"><button class="chosen" id="coord">Coordenador</button><button id="aux">Auxiliar</button></div>
 <button class="dark" id="quit">Sair</button></div></header>
 <main>
@@ -83,10 +83,16 @@ fieldset{min-width:0;margin:0;padding:0;border:0}footer{padding:10px 0 24px}#his
 <button class="mt" id="join">Conectar ao coordenador</button>
 </div>
 <section id="machines">
+<div class="panel mb">
+ <div class="flex wrap"><b class="grow">Modo de execução</b>
+ <button class="secondary" id="soloMode">Solo</button><button class="secondary" id="hybridMode">Hybrid</button>
+ <button class="secondary" id="clusterMode">Cluster</button><button id="adaptiveMode">Adaptive</button></div>
+ <p id="modeHint" class="muted mt" aria-live="polite">Solo usa a CPU local. Hybrid combina CPU e GPUs locais. Cluster distribui entre PCs conectados. Adaptive prepara comparações de desempenho no laboratório.</p>
+</div>
 <div class="space mb"><h1>Máquinas da rede</h1><div class="flex"><button id="save" class="subtle">Exportar perfil</button><button id="restore" class="secondary">Importar perfil</button><input type="file" id="profile" accept=".json" hidden></div></div>
 <div class="panel mb">
 <div class="flex netbar"><select id="ip" aria-label="Endereço IP do coordenador"></select><button id="create">Criar sessão</button><input class="grow" readonly id="invite" aria-label="Convite" placeholder="O convite aparecerá aqui"><button class="secondary" id="copy">Copiar convite</button></div>
-<details class="mt"><summary>Conectar servidor em nuvem</summary><p class="muted">Use uma VPN privada configurada nos dois lados. Selecione o IP da VPN e crie uma sessão. No servidor, abra Auxiliar ou execute o comando abaixo no terminal e cole o convite. A máquina entra em espera.</p><div class="item mt"><code>./TrioIA nuvem</code> · Linux &nbsp; <code>TrioIA.exe nuvem</code> · Windows</div><p class="muted">A VPN deve permitir TCP 49327 do servidor ao coordenador. Mantenha o painel e o RPC locais. Não exponha a porta à internet. O provedor pode cobrar por máquina e tráfego.</p></details><p class="muted mt" id="nethelp">Você pode usar só este PC. Para adicionar máquinas, crie uma sessão e cole o convite em Auxiliar nos outros PCs.</p>
+<details class="mt"><summary>Conectar servidor em nuvem</summary><p class="muted">Use uma VPN privada configurada nos dois lados. Selecione o IP da VPN e crie uma sessão. No servidor, abra Auxiliar ou execute o comando abaixo no terminal e cole o convite. A máquina entra em espera.</p><div class="item mt"><code>./SOMAR nuvem</code> · Linux &nbsp; <code>SOMAR.exe nuvem</code> · Windows</div><p class="muted">A VPN deve permitir TCP 49327 do servidor ao coordenador. Mantenha o painel e o RPC locais. Não exponha a porta à internet. O provedor pode cobrar por máquina e tráfego.</p></details><p class="muted mt" id="nethelp">Você pode usar só este PC. Para adicionar máquinas, crie uma sessão e cole o convite em Auxiliar nos outros PCs.</p>
 </div>
 <div class="space mb"><b id="pool"></b><div><button id="hybrid" class="link">Usar CPUs e GPUs</button><button id="all" class="link">Usar CPU em todos</button><button class="link" id="only">Só este PC</button></div></div>
 <div id="rows"></div>
@@ -168,8 +174,11 @@ fieldset{min-width:0;margin:0;padding:0;border:0}footer{padding:10px 0 24px}#his
 <fieldset id="flowSetup">
 <div class="grid equal mt">
 <label>Modelo de referência<select id="flowArch"><option value="05">0,5B Q4_K_M</option><option value="14">14B Q4_K_M</option><option value="32">32B IQ2_XXS</option></select></label>
+<label>Bloco máximo<select id="flowWidth"><option>32</option><option>16</option><option>8</option></select></label>
 <label>Repetições da comparação<input id="flowReps" type="number" value="2" min="1" max="20"></label>
 </div>
+<label class="cell mt"><input type="checkbox" id="flowIndividual">Calibrar cada camada individualmente. A primeira carga será mais longa.</label>
+<label class="cell mt"><input type="checkbox" id="flowVerify" checked>Conferir tokens com o controle a cada consulta. Exige outra execução.</label>
 <div class="flex wrap mt"><button id="flowLocal" class="secondary">Criar plano local</button><button id="flowThree" class="secondary">Exemplo com três PCs</button></div>
 <label class="mt">Plano JSON<textarea id="flowJson" rows="10" spellcheck="false" placeholder="Escolha um modelo e crie um plano acima."></textarea></label>
 <p class="muted mt">Os botões acima geram o plano com o caminho de Modelo. Revise caminhos, CPUs e acessos antes de iniciar. Use apenas planos confiáveis. A comparação usa perguntas de teste. Evite carga simultânea em servidores ocupados.</p>
@@ -230,6 +239,7 @@ fieldset{min-width:0;margin:0;padding:0;border:0}footer{padding:10px 0 24px}#his
 <label class="cell mt"><input type="checkbox" id="compareCache">Medir também F16, K F16 com V Q8, Q8 e Q4. Outra precisão exige seleção manual</label>
 <label class="cell mt"><input type="checkbox" id="compareSpec">Comparar antecipação por n-gramas</label>
 <label class="cell mt"><input type="checkbox" id="confirmBest" checked>Repetir candidato e referência em ordem inversa. Reserva dois testes e exige limite zero ou pelo menos quatro.</label>
+<label class="cell mt"><input type="checkbox" id="keepHistory" checked>Usar histórico local do otimizador e de novos planos. Após duas perdas superiores a 20%, pular a alternativa por sete dias.</label>
 <label class="cell mt"><input type="checkbox" id="applyBest" checked>Carregar o plano escolhido pelo objetivo ao terminar</label>
 <label class="cell mt"><input type="checkbox" id="testRisk">Testar mesmo com alerta de memória</label>
 <p class="muted mt">O ranking segue o objetivo selecionado. Confira também a qualidade das respostas, especialmente em IQ2. A configuração vencedora fixa as etapas em modo manual.</p>
@@ -270,11 +280,12 @@ fieldset{min-width:0;margin:0;padding:0;border:0}footer{padding:10px 0 24px}#his
 <p>O medidor de CPU inclui outros programas deste PC. A estimativa de memória da GPU é da detecção inicial. GPUs integradas podem compartilhar a RAM do sistema. A geração de um token percorre as etapas em ordem. As consultas simultâneas compartilham o processamento em lote.</p>
 <p>O motor ampliado aceita até 128 dispositivos além da CPU local e até 512 threads por processo de cálculo. Use os controles do computador auxiliar para restringir os recursos oferecidos. Os perfis guardam escolhas de hardware por nome, parâmetros e caminhos, sem convites nem perguntas.</p>
 <p>Não compartilhe o endereço do painel. Use apenas PCs de confiança em rede de testes isolada e dados fictícios. Para encerrar de fato, clique em Sair ou pressione Ctrl+C no terminal. Fechar a aba mantém o programa ativo.</p>
-</details><div class="space mt"><span>Uso experimental · CPU e Vulkan · Rede privada com TLS</span><span>Trio IA 0.8 · llama.cpp b13801</span></div></footer>
+</details><div class="space mt"><span>Uso experimental · CPU e Vulkan · Rede privada com TLS</span><span>SOMAR 0.9 · llama.cpp b13801</span></div></footer>
 </main>
 <script>
 'use strict'
 const $=id=>document.getElementById(id),all=(q,p=document)=>[...p.querySelectorAll(q)]
+const openLab=location.search==='?view=lab'
 const key=location.hash.slice(1)||sessionStorage.getItem('trio')
 if(key)sessionStorage.setItem('trio',key)
 history.replaceState(null,'','/')
@@ -441,11 +452,12 @@ function criarFluxo(tres){
  if(!nome)return err('Indique o caminho do GGUF em Modelo antes de criar um plano.')
  const arquivo=nome.split(/[\\/]/).pop()
  const estagios=tres?[
-  {ssh:'auxiliar-linux',programa:'/home/usuario/TrioIA/TrioIA-Linux/TrioIA',modelo:'/home/usuario/TrioIA/Modelos/'+arquivo,threads:2,fim:Math.floor(fim/3),grupos:'auto'},
-  {winrm:'servidor-exemplo',programa:'C:\\TrioIA\\TrioIA.exe',modelo:'C:\\TrioIA\\Modelos\\'+arquivo,threads:2,fim:Math.floor(2*fim/3),grupos:'auto'}
+  {ssh:'auxiliar-linux',programa:'/home/usuario/SOMAR-Linux/SOMAR',modelo:'/home/usuario/TrioIA/Modelos/'+arquivo,threads:2,fim:Math.floor(fim/3),grupos:'projecoes'},
+  {winrm:'servidor-exemplo',programa:'C:\\TrioIA\\SOMAR.exe',modelo:'C:\\TrioIA\\Modelos\\'+arquivo,threads:2,fim:Math.floor(2*fim/3),grupos:'projecoes'}
  ]:[]
- estagios.push({modelo:nome,threads:info.Local.Cores.length,fim,grupos:'auto'})
- $('flowJson').value=JSON.stringify({arquitetura:arch,bloco:8,consultas:2,tokens:12,amostras:5,estagios},null,2)
+ estagios.push({modelo:nome,threads:info.Local.Cores.length,fim,grupos:'projecoes'})
+ for(const etapa of estagios)etapa.por_camada=$('flowIndividual').checked
+ $('flowJson').value=JSON.stringify({arquitetura:arch,bloco:num('flowWidth'),adaptar:true,verificar:$('flowVerify').checked,historico:$('keepHistory').checked,consultas:2,tokens:12,amostras:5,estagios},null,2)
 }
 on('flowLocal',()=>criarFluxo(false))
 on('flowThree',()=>criarFluxo(true))
@@ -473,7 +485,7 @@ function mostrarFluxo(v,op){
  for(const linha of dados){
   if(linha.estagios){
    box.append(elem('b','Carga e calibração em '+fmt(linha.carga_s)+' s'))
-   for(const [i,n] of linha.estagios.entries())box.append(elem('p','Estágio '+(i+1)+' · camadas '+n.camadas[0]+' a '+(n.camadas[1]-1)+' · grupos '+n.grupos.join(' + ')+' · '+n.modulo,'muted'))
+   for(const [i,n] of linha.estagios.entries())box.append(elem('p','Estágio '+(i+1)+' · camadas '+n.camadas[0]+' a '+(n.camadas[1]-1)+' · grupos '+n.grupos.join(' + ')+' · '+n.modulo+(n.perfil?' · '+Object.keys(n.perfil.decisoes).length+' perfis · '+n.perfil.reusos+' reutilizados':''),'muted'))
   }else if(linha.resumo)box.append(elem('p',titulos[linha.resumo]+' · '+fmt(linha.mediana_tps)+' tokens/s · '+fmt(linha.mediana_s)+' s · '+linha.divergentes+' divergências em '+linha.tokens+' tokens',linha.divergentes?'warning':'item mt'))
   else if(linha.resposta)box.append(elem('p',linha.resposta+' · '+linha.texto,'item mt'))
   else if(linha.tps)box.append(elem('p',(linha.modo?titulos[linha.modo]+' · rodada '+linha.rodada:'Consulta')+' · '+fmt(linha.tps)+' tokens/s · primeiro token em '+fmt(linha.primeiro_ms)+' ms','muted'))
@@ -754,12 +766,12 @@ const prefs=['goal','targetIn','targetOut','linkMbps','prefill','prefix','draft'
 $('diskCache').onchange=()=>{$('keepCache').disabled=!$('diskCache').checked;if(!$('diskCache').checked)$('keepCache').checked=false}
 function exportProfile(){
  const data={Versao:7,Opcoes:Object.fromEntries(bools.map(id=>[id,$(id).checked])),Ajustes:Object.fromEntries(prefs.map(id=>[id,get(id)])),PCs:[...records.values()].map(r=>({Nome:r.node.HW.Nome,SO:r.node.HW.SO,IP:r.node.IP,Local:r.node.ID==='local',Ajustes:{...r.config(),ID:undefined}}))}
- const link=elem('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='TrioIA-perfil.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ const link=elem('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='SOMAR-perfil.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
 }
 on('telemetry',()=>{
  const rows=(st.Estudo?.Resultados||[]).filter(r=>r.Telemetria).map(r=>JSON.stringify(r.Telemetria))
  if(!rows.length)return
- const link=elem('a');link.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'application/x-ndjson'}));link.download='TrioIA-CPU-'+Date.now()+'.jsonl';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ const link=elem('a');link.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'application/x-ndjson'}));link.download='SOMAR-CPU-'+Date.now()+'.jsonl';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
 })
 on('save',exportProfile);on('restore',()=>$('profile').click())
 $('profile').onchange=async e=>{
@@ -802,7 +814,7 @@ on('benchmark',()=>{
  try{
   const Multiplicadores=get('factors').trim().split(/[\s,]+/).map(Number)
   if(Multiplicadores.some(x=>!Number.isInteger(x)||x<1||x>512))throw Error('Use multiplicadores inteiros de 1 a 512.')
-  const Teste={EntradaAlvo:num('targetIn'),SaidaAlvo:num('targetOut'),Confirmar:$('confirmBest').checked,Vizinhos:$('nearby').checked,CompararCarga:$('checkLoad').checked,CompararMicro:$('checkMicro').checked,Neural:$('neural').checked,Objetivo:get('goal'),Busca:num('bayes'),CompararFases:$('checkPhases').checked,CompararAfinidade:$('checkSMT').checked,CompararLeitura:$('checkRead').checked,CompararRede:$('compareZip').checked,CompararDuplo:$('compareDual').checked,CompararRascunho:$('compareDraft').checked,CompararRepack:$('compareRepack').checked,CompararFila:$('compareSerial').checked,CompararLotes:$('checkBatches').checked,MaxTestes:num('maxTrials'),Repeticoes:num('reps'),Tokens:num('sampleTokens'),Multiplicadores,Aplicar:$('applyBest').checked,Alternativas:$('alternatives').checked,CompararCache:$('compareCache').checked,Especular:$('compareSpec').checked}
+  const Teste={Historico:$('keepHistory').checked,EntradaAlvo:num('targetIn'),SaidaAlvo:num('targetOut'),Confirmar:$('confirmBest').checked,Vizinhos:$('nearby').checked,CompararCarga:$('checkLoad').checked,CompararMicro:$('checkMicro').checked,Neural:$('neural').checked,Objetivo:get('goal'),Busca:num('bayes'),CompararFases:$('checkPhases').checked,CompararAfinidade:$('checkSMT').checked,CompararLeitura:$('checkRead').checked,CompararRede:$('compareZip').checked,CompararDuplo:$('compareDual').checked,CompararRascunho:$('compareDraft').checked,CompararRepack:$('compareRepack').checked,CompararFila:$('compareSerial').checked,CompararLotes:$('checkBatches').checked,MaxTestes:num('maxTrials'),Repeticoes:num('reps'),Tokens:num('sampleTokens'),Multiplicadores,Aplicar:$('applyBest').checked,Alternativas:$('alternatives').checked,CompararCache:$('compareCache').checked,Especular:$('compareSpec').checked}
   if($('testRisk').checked&&!confirm('Testar mesmo com alerta pode esgotar a memória das máquinas e interromper outros programas. Continuar?'))return
   act('otimizar',{Config:config(),Teste,Continuar:$('testRisk').checked})
  }catch(e){err(e.message)}
@@ -810,6 +822,24 @@ on('benchmark',()=>{
 on('preview',()=>act('planejar'))
 on('rebalance',()=>act('equilibrar'))
 $('goal').onchange=()=>{$('duracaoFields').hidden=get('goal')!=='duracao'}
+for(const mode of ['solo','hybrid','cluster','adaptive'])on(mode+'Mode',()=>{
+ const local=records.get('local')
+ if(!local)return err('Aguarde a leitura dos dispositivos.')
+ if(mode==='hybrid'&&local.devices.length===1)return err('Hybrid requer uma GPU Vulkan detectada neste PC.')
+ if(mode==='cluster'&&records.size<2)return err('Crie a sessão e conecte um auxiliar para usar Cluster.')
+ for(const r of records.values()){
+  const multi=mode==='adaptive'||mode==='cluster'
+  r.q('role').value=!multi&&r!==local?'off':mode==='solo'||mode==='cluster'?'CPU':r.devices.join(',')
+ }
+ $('split').value='capacidade'
+ $('modeHint').textContent=({solo:'CPU deste PC selecionada.',hybrid:'CPU e GPUs deste PC selecionadas.',cluster:'CPUs dos participantes selecionadas. Ajuste os dispositivos abaixo.',adaptive:'Comparações preparadas. Confira o modelo e inicie a otimização no laboratório.'})[mode]
+ if(mode==='adaptive'){
+  for(const id of ['alternatives','confirmBest','checkPhases','checkMicro','neural'])$(id).checked=true
+  $('applyBest').checked=false
+ }
+ invalidate();drawNodes()
+ if(mode==='adaptive')nav(get('file').trim()?'lab':'model')
+})
 on('hybrid',()=>{for(const r of records.values())r.q('role').value=r.devices.join(',');invalidate();drawNodes()})
 on('load',()=>act(st.Operacao?'parar':st.Pronto?'descarregar':'carregar'))
 on('download',()=>{latestPath='';act(st.Operacao?'parar':'baixar',{Modelo:num('models'),Pasta:get('folder')})})
@@ -839,7 +869,8 @@ async function init(){
  info.Catalogo.forEach((m,i)=>{for(const id of ['models','simModel'])$(id).add(new Option((m.Nome.startsWith('MoE-')?'Qwen3 30B A3B · MoE '+(m.Nome==='MoE-Q4'?'Q4_K_M':'IQ2_XXS'):'Qwen2.5 '+(m.Nome==='32-IQ2'?'32B IQ2_XXS':m.Nome+'B Q4_K_M'))+' · '+(i?fmt(m.Tamanho/1e9)+' GB':'491 MB'),i))})
  $('simModel').value='4'
  await refresh()
+ if(openLab)nav('lab')
 }
-init().catch(e=>err(e.message+' Abra o endereço completo indicado no terminal do Trio IA.'))
+init().catch(e=>err(e.message+' Abra o endereço completo indicado no terminal do SOMAR.'))
 </script>
 </body></html>

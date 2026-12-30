@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"runtime"
 	"slices"
 	"strconv"
@@ -123,6 +124,7 @@ func (p *parceiro) sondar(ctx context.Context, verbo string) int {
 }
 
 type preferencias struct {
+	Historico                                                     bool
 	EntradaAlvo, SaidaAlvo                                        int
 	Confirmar, Vizinhos, CompararCarga, CompararMicro             bool
 	Neural                                                        bool
@@ -465,9 +467,22 @@ func (c *controle) pesquisar(ctx context.Context, base plano, pares []*parceiro,
 		limite -= 2
 	}
 	confirmando := false
+	var referencia float64
+	var grupo string
+	if pref.Historico {
+		if fi, err := os.Stat(base.Op.Arquivo); err == nil {
+			machines := []string{localHW.CPU, localHW.Modulo}
+			for _, par := range pares {
+				machines = append(machines, par.hw.CPU, par.hw.Modulo)
+			}
+			grupo = chavePerfil("studio", base.Op, base.Bytes, fi.ModTime().UnixNano(), machines, pref.Objetivo, pref.Tokens, pref.EntradaAlvo, pref.SaidaAlvo, pref.Repeticoes)
+		}
+	}
 	// A busca por coordenadas preserva o melhor resultado ao ajustar outro PC.
 	testar := func(nome string, op opcoes) (plano, prova) {
 		r := prova{Nome: nome}
+		var chave string
+		var perfil perfilLocal
 		if ctx.Err() != nil || limite > 0 && executados >= limite {
 			return plano{}, r
 		}
@@ -498,7 +513,13 @@ func (c *controle) pesquisar(ctx context.Context, base plano, pares []*parceiro,
 			if p.Op.Divisao == "adaptativa" && len(p.Nos) > 1 {
 				r.Nome += " · medição sincronizada"
 			}
-			if p.Alerta && !risco {
+			if grupo != "" && referencia > 0 && !confirmando && nome != "Configuração inicial" && precisao(op.Cache) == precisao(base.Op.Cache) {
+				chave = chavePerfil(grupo, k)
+				perfil = lerPerfil(chave)
+			}
+			if perfil.Perdas >= 2 {
+				r.Erro = "Histórico · pelo menos 20% abaixo do controle em duas buscas. Desative o histórico para repetir."
+			} else if p.Alerta && !risco {
 				r.Erro = "Ignorada por pouca memória estimada."
 			} else {
 				c.mu.Lock()
@@ -522,8 +543,12 @@ func (c *controle) pesquisar(ctx context.Context, base plano, pares []*parceiro,
 		if ctx.Err() != nil {
 			return p, r
 		}
-		c.mu.Lock()
 		r.Nota = r.nota(pref.Objetivo)
+		if chave != "" && r.Erro == "" && r.Nota > 0 {
+			perfil.comparar(r.Nota, referencia)
+			perfil.salvar(chave)
+		}
+		c.mu.Lock()
 		r.OutraPrecisao = precisao(op.Cache) != precisao(base.Op.Cache)
 		if !confirmando && !r.OutraPrecisao && r.Nota > recorde {
 			recorde = r.Nota
@@ -536,12 +561,21 @@ func (c *controle) pesquisar(ctx context.Context, base plano, pares []*parceiro,
 	}
 	original := base.Op
 	primeiroBase, resBase := testar("Configuração inicial", original)
+	referencia = resBase.Nota
 	primeiro, res := primeiroBase, resBase
 	// Mantenha os mesmos cortes durante comparações isoladas. Uma nova
 	// leitura da carga ou da memória poderia mudar duas variáveis de uma vez.
 	controle := original
 	if res.Velocidade > 0 {
 		controle = primeiro.comCortes()
+	}
+	if pref.Alternativas && len(base.Nos) > 1 {
+		if slices.ContainsFunc(base.Nos, func(d destino) bool { return d.Dispositivo == "CPU" }) {
+			testar("Somente CPUs", subconjunto(original, "", "CPU"))
+		}
+		for _, d := range base.Nos {
+			testar(d.Nome+" · "+d.Dispositivo, subconjunto(original, d.ID, d.Dispositivo))
+		}
 	}
 	if pref.CompararCarga {
 		op := controle
@@ -638,14 +672,7 @@ func (c *controle) pesquisar(ctx context.Context, base plano, pares []*parceiro,
 			op.Divisao = "igual"
 			testar("Partes iguais", op)
 		}
-		if pref.Alternativas {
-			if slices.ContainsFunc(base.Nos, func(d destino) bool { return d.Dispositivo == "CPU" }) {
-				testar("Somente CPUs", subconjunto(original, "", "CPU"))
-			}
-			for _, d := range base.Nos {
-				testar(d.Nome+" · "+d.Dispositivo, subconjunto(original, d.ID, d.Dispositivo))
-			}
-		}
+
 	}
 	corrente := func() opcoes {
 		if recorde > 0 {

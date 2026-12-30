@@ -98,6 +98,9 @@ def carregar(m, path, primeiro, fim, ctx, dim=MODELOS["05"], verificado=False):
                 if f.readinto(dst)!=size:
                     raise EOFError('peso truncado')
                 result[k]=w
+                if not hasattr(m,'kinds'):
+                    m.kinds={}
+                m.kinds[w]=tipo
     finally:
         api(b,'gguf_free',None,P)(meta)
         api(b,'ggml_free',None,P)(tmp)
@@ -106,14 +109,18 @@ def carregar(m, path, primeiro, fim, ctx, dim=MODELOS["05"], verificado=False):
 
 class Trecho:
     def __init__(self, motor, modelo, primeiro, fim, ignorar_fim=True, bloco=1, base=None,
-                 *, dim=MODELOS["05"], vagas=2, grupos=None, verificado=False):
+                 *, dim=MODELOS["05"], vagas=2, grupos=None, verificado=False, flex=False, planner=None):
         self.m=motor
+        self.flex=flex
+        self.planner=planner
+        self.dynamic={}
+        self.params=(motor,modelo,primeiro,fim,ignorar_fim)
         b=motor.b
         self.dim=dim
         self.final=fim==dim.camadas
         self.inicial=primeiro==0
         self.vagas=vagas
-        if not (0<=primeiro<fim<=dim.camadas and 1<=vagas<=32 and 1<=bloco<=8):
+        if not (0<=primeiro<fim<=dim.camadas and 1<=vagas<=32 and 1<=bloco<=(32 if flex else 8)):
             raise ValueError("trecho ou lote inválido")
         self.nt=nt=1 if base is None else bloco
         self.bloco=bloco
@@ -121,6 +128,7 @@ class Trecho:
         grupos=grupos or [bloco]
         if sum(grupos)!=bloco or any(type(n)!=int or n<1 for n in grupos):
             raise ValueError("partição da FFN incompatível")
+        self.fixed=grupos
         particao=grupos if base else [1]
         if base is None:
             n=fim-primeiro
@@ -129,7 +137,7 @@ class Trecho:
                 pesos_mib=96*self.inicial+144*self.final+13*n
             else:
                 pesos_mib=420*self.inicial+612*self.final+(174 if dim.camadas==48 else 142)*n
-            grafos=1+int(bloco>1)*(1+int(len(grupos)>1))
+            grafos=1+int(bloco>1 and not flex)*(1+int(len(grupos)>1))
             kv=2*n*dim.chaves*(dim.largura//dim.cabecas)*vagas*CTX*4
             linhas=1+(grafos-1)*bloco
             scratch=linhas*n*4*(4*dim.ffn+16*dim.largura+2*dim.cabecas*vagas*CTX)
@@ -140,7 +148,14 @@ class Trecho:
             self.pesos=pesos=carregar(motor,modelo,primeiro,fim,ctx,dim,verificado)
             self.kv=[]
         else:
-            self.ctx=ctx=base.ctx
+            if flex:
+                # Separate scratch lifetime. The owner retains all weights and KV.
+                scratch=nt*(fim-primeiro)*4*(17*dim.ffn+24*dim.largura+2*dim.cabecas*vagas*CTX)
+                self.ctx=ctx=api(b,'ggml_init',P,Context)(Context((96<<20)+scratch,None,False))
+                if not ctx:
+                    raise MemoryError('sem espaço para o grafo de projeções')
+            else:
+                self.ctx=ctx=base.ctx
             self.pesos=pesos=base.pesos
             self.kv=base.kv
         cab=dim.largura//dim.cabecas
@@ -201,7 +216,28 @@ class Trecho:
             def ffn(entrada):
                 h=op('swiglu_split',[P,P],linear(w('ffn_gate'),entrada),linear(w('ffn_up'),entrada))
                 return linear(w('ffn_down'),h)
-            if len(particao)==1:
+            if planner is not None:
+                def projection(name,source,width):
+                    weight=w('ffn_'+name)
+                    plan=planner.plan(layer,name,weight,nt)
+                    if len(plan)==1:
+                        return linear(weight,source)
+                    pieces=[]
+                    start=0
+                    for count in plan:
+                        section=op('view_2d',[P,N,N,S,S],source,width,count,4*width,4*width*start)
+                        pieces.append(linear(weight,section))
+                        start+=count
+                    # A balanced tree bounds intermediate copies even with many slices.
+                    while len(pieces)>1:
+                        pieces=[op('concat',[P,P,I],pieces[i],pieces[i+1],1)
+                                if i+1<len(pieces) else pieces[i] for i in range(0,len(pieces),2)]
+                    return pieces[0]
+                gate=projection('gate',a,dim.largura)
+                up=projection('up',a,dim.largura)
+                activated=op('swiglu_split',[P,P],gate,up)
+                saida=projection('down',activated,dim.ffn)
+            elif len(particao)==1:
                 saida=ffn(a)
             else:
                 # Divide somente os vetores independentes da FFN, depois da
@@ -214,12 +250,12 @@ class Trecho:
                     saida=y if saida is None else op('concat',[P,P,I],saida,y,1)
                     pos+=tamanho
             x=add(x,saida)
-        self.graph=api(b,'ggml_new_graph_custom',P,P,S,c.c_bool)(ctx,16384,False)
+        self.graph=api(b,'ggml_new_graph_custom',P,P,S,c.c_bool)(ctx,65536 if flex else 16384,False)
         expand=api(b,'ggml_build_forward_expand',None,P,P)
         expand(self.graph,x)
         self.interm=self.graph
         if self.final:
-            self.graph=api(b,'ggml_new_graph_custom',P,P,S,c.c_bool)(ctx,16384,False)
+            self.graph=api(b,'ggml_new_graph_custom',P,P,S,c.c_bool)(ctx,65536 if flex else 16384,False)
             logits=linear(pesos['output.weight'],norm(x,pesos['output_norm.weight']))
             # A referência pede ignore_eos para forçar a mesma quantidade.
             ban=buf(0,dim.vocab,1)
@@ -231,12 +267,31 @@ class Trecho:
         self.output=motor.ptr(x)
         self.compute=api(b,'ggml_backend_graph_compute',I,P,P)
 
-        if base is None and bloco>1:
+        if base is None and bloco>1 and not flex:
             self.multi=Trecho(motor,modelo,primeiro,fim,ignorar_fim,bloco,self,
                               dim=dim,vagas=vagas)
             if len(grupos)>1:
                 self.alternativo=Trecho(motor,modelo,primeiro,fim,ignorar_fim,bloco,self,
                                         dim=dim,vagas=vagas,grupos=grupos)
+
+    def variant(self,nt,opt):
+        # Lazily allocate only the widths in use. Large models keep one scratch arena.
+        key=(nt,bool(opt))
+        if key not in self.dynamic:
+            if not 2<=nt<=self.bloco:
+                raise ValueError('lote fora do plano')
+            if self.dim.camadas>24 or self.vagas>8:
+                self.clear_variants()
+            policy=self.planner if opt else None
+            slices=self.fixed if opt and nt==self.bloco else [nt]
+            self.dynamic[key]=Trecho(*self.params,nt,self,dim=self.dim,vagas=self.vagas,
+                                     grupos=slices,flex=True,planner=policy)
+        return self.dynamic[key]
+
+    def clear_variants(self):
+        for obj in self.dynamic.values():
+            obj.fechar()
+        self.dynamic.clear()
 
     def executar(self,slot,pos,data,emitir=True,nt=1):
         if self.final and emitir and nt>1:
@@ -249,6 +304,8 @@ class Trecho:
     def linhas(self, lugares, data, emitir=False, otimizar=True):
         nt=len(lugares)
         if nt!=self.nt:
+            if self.flex and self.nt==1:
+                return self.variant(nt,otimizar).linhas(lugares,data,emitir,False)
             grafo=self.alternativo if otimizar and self.alternativo else self.multi
             if grafo is None or nt!=grafo.nt:
                 raise ValueError('lote incompatível')
@@ -279,6 +336,7 @@ class Trecho:
         return c.string_at(self.output,4*self.dim.largura*nt)
 
     def fechar(self):
+        self.clear_variants()
         api(self.m.b,'ggml_free',None,P)(self.ctx)
 
 class ModeloParams(c.Structure):

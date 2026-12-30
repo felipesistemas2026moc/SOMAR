@@ -1,0 +1,9 @@
+{"policy":"dinamica","session":1,"win":7,"linux":3,"tokens":142,"seconds":2.557,"tps":55.52,"median_ms":1837,"p95_ms":2557,"peak_c":66.6,"pauses":0}
+{"policy":"dinamica","session":1,"win":7,"linux":3,"tokens":142,"seconds":2.571,"tps":55.22,"median_ms":1832,"p95_ms":2571,"peak_c":66.6,"pauses":0}
+{"policy":"dinamica","session":1,"win":6,"linux":4,"tokens":142,"seconds":3.121,"tps":45.49,"median_ms":2335,"p95_ms":3121,"peak_c":66.6,"pauses":0}
+{"policy":"sustentavel","session":1,"win":7,"linux":3,"tokens":142,"seconds":2.787,"tps":50.95,"median_ms":1863,"p95_ms":2787,"peak_c":64.6,"pauses":0}
+{"policy":"sustentavel","session":1,"win":6,"linux":4,"tokens":142,"seconds":2.738,"tps":51.86,"median_ms":1737,"p95_ms":2738,"peak_c":65.4,"pauses":0}
+{"policy":"sustentavel","session":1,"win":6,"linux":4,"tokens":142,"seconds":2.798,"tps":50.74,"median_ms":1694,"p95_ms":2798,"peak_c":66.5,"pauses":0}
+{"policy":"sustentavel","session":2,"win":6,"linux":4,"tokens":142,"seconds":2.773,"tps":51.21,"median_ms":1704,"p95_ms":2773,"peak_c":68.8,"pauses":0}
+{"policy":"sustentavel","session":2,"win":6,"linux":4,"tokens":142,"seconds":2.778,"tps":51.11,"median_ms":1698,"p95_ms":2778,"peak_c":68.9,"pauses":0}
+{"policy":"sustentavel","session":2,"win":6,"linux":4,"tokens":142,"seconds":2.827,"tps":50.24,"median_ms":1708,"p95_ms":2827,"peak_c":69.8,"pauses":0}

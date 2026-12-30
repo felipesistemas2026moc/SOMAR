@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="498" viewBox="0 0 1120 498" role="img">
+<title>SOMAR control plane and three distinct execution paths</title>
+<rect width="1120" height="498" rx="22" fill="#08182a"/>
+<defs>
+<marker id="arr" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L6,3.5 L0,7" fill="#54e5c7"/></marker>
+</defs>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<text x="40" y="48" font-size="17" font-weight="700" fill="#54e5c7">SOMAR   /   EXECUTION PATHS</text>
+<text x="1080" y="48" text-anchor="end" font-size="16" fill="#a6c6db">Windows   +   Linux    /    x86-64</text>
+<rect x="40" y="76" width="1040" height="72" rx="11" fill="#17324a"/>
+<text x="64" y="120" font-size="23" font-weight="700" fill="white">Studio   +   Optimizer</text>
+<text x="1048" y="118" font-size="19" text-anchor="end" fill="#c8e4f3">Choose resources   /   measure cost   /   revisit decisions</text>
+<path d="M560 148V183 M200 202 V177H920V202 M560 178V202" stroke="#40849c" fill="none" stroke-width="2"/>
+<g transform="translate(40 202)">
+<rect width="320" height="252" rx="14" fill="#10283d" stroke="#295069"/>
+<text x="22" y="44" font-size="23" font-weight="700" fill="#f3fbff">Split a model</text>
+<text x="22" y="71" font-size="16" fill="#a8c6dd">llama.cpp   /   TLS + RPC</text>
+<rect x="22" y="96" width="108" height="54" rx="9" fill="#18485a"/>
+<rect x="190" y="96" width="108" height="54" rx="9" fill="#18485a"/>
+<path d="M138 123H180" marker-end="url(#arr)" fill="none" stroke="#54e5c7" stroke-width="2"/>
+<g fill="#54e5c7" font-size="19" font-weight="700" text-anchor="middle"><text x="76" y="131">CPU</text><text x="244" y="131">GPU</text></g>
+<g fill="#e0ebf8" font-size="17"><text x="22" y="191">Place layers across hosts</text><text x="22" y="217">using the available memory.</text></g>
+</g>
+<g transform="translate(400 202)">
+<rect width="320" height="252" rx="14" fill="#10283d" stroke="#295069"/>
+<text x="22" y="44" font-size="23" font-weight="700" fill="#f3fbff">Overlap stages</text>
+<text x="22" y="71" font-size="16" fill="#a8c6dd">Qwen CPU graphs   /   SSH</text>
+<rect x="22" y="96" width="108" height="54" rx="9" fill="#18485a"/>
+<rect x="190" y="96" width="108" height="54" rx="9" fill="#18485a"/>
+<path d="M138 123H180" marker-end="url(#arr)" fill="none" stroke="#54e5c7" stroke-width="2"/>
+<g fill="#54e5c7" font-size="19" font-weight="700" text-anchor="middle"><text x="76" y="131">A · B</text><text x="244" y="131">A · B</text></g>
+<g fill="#e0ebf8" font-size="17"><text x="22" y="191">Pass activations onward</text><text x="22" y="217">while the next batch starts.</text></g>
+</g>
+<g transform="translate(760 202)">
+<rect width="320" height="252" rx="14" fill="#10283d" stroke="#295069"/>
+<text x="22" y="44" font-size="23" font-weight="700" fill="#f3fbff">Queue replicas</text>
+<text x="22" y="71" font-size="16" fill="#a8c6dd">Complete models   /   SSH</text>
+<rect x="22" y="96" width="108" height="54" rx="9" fill="#18485a"/>
+<rect x="190" y="96" width="108" height="54" rx="9" fill="#18485a"/>
+<path d="M150 123H170M160 113V133" fill="none" stroke="#54e5c7" stroke-width="2"/>
+<g fill="#54e5c7" font-size="19" font-weight="700" text-anchor="middle"><text x="76" y="131">Job A</text><text x="244" y="131">Job B</text></g>
+<g fill="#e0ebf8" font-size="17"><text x="22" y="191">Dispatch another request</text><text x="22" y="217">as a worker becomes free.</text></g>
+</g>
+</g></svg>

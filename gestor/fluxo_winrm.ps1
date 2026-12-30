@@ -9,9 +9,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($Servidor -notmatch '^[a-zA-Z0-9][a-zA-Z0-9.-]*$' -or
-    $Programa -notmatch '^[a-zA-Z]:\\(?:[^":<>|?*\r\n]+\\)?TrioIA\.exe$' -or
+    $Programa -notmatch '^[a-zA-Z]:\\(?:[^":<>|?*\r\n]+\\)?(?:TrioIA|SOMAR)\.exe$' -or
     $Modelo -notmatch '^[a-zA-Z]:\\[^":<>|?*\r\n]+\.gguf$') {
-    throw 'Verifique servidor, TrioIA.exe e modelo GGUF.'
+    throw 'Verifique servidor, SOMAR.exe e modelo GGUF.'
 }
 
 $abrirMotor = {
@@ -42,7 +42,7 @@ $transferir = {
         $linha = New-Object System.IO.MemoryStream
         do {
             $v = $saida.ReadByte()
-            if ($v -lt 0 -or $linha.Length -ge 8192) { throw 'Falha ao iniciar o estágio remoto. Verifique o Python e o modelo.' }
+            if ($v -lt 0 -or $linha.Length -ge 65536) { throw 'Falha ao iniciar o estágio remoto. Verifique o Python e o modelo.' }
             $linha.WriteByte($v)
         } until ($v -eq 10)
         return [Convert]::ToBase64String($linha.ToArray())
@@ -68,7 +68,7 @@ $fecharMotor = {
 
 $opcoes = @{ComputerName=$Servidor; Authentication='Negotiate'}
 if ($Usuario) {
-    $opcoes.Credential = Get-Credential -UserName $Usuario -Message ('Trio IA 0.8 - WinRM em ' + $Servidor)
+    $opcoes.Credential = Get-Credential -UserName $Usuario -Message ('SOMAR 0.9 - WinRM em ' + $Servidor)
     if (!$opcoes.Credential) { throw 'Autenticação cancelada.' }
 }
 $sessao = New-PSSession @opcoes
@@ -80,7 +80,7 @@ try {
     while ($true) {
         try { $tamanho = $leitor.ReadUInt32() } catch [System.IO.EndOfStreamException] { break }
         $resposta = $leitor.ReadUInt32()
-        if ($tamanho -lt 1 -or $tamanho -gt 200000 -or $resposta -gt 200000) { throw 'Quadro WinRM fora dos limites.' }
+        if ($tamanho -lt 1 -or $tamanho -gt 1048576 -or $resposta -gt 1048576) { throw 'Quadro WinRM fora dos limites.' }
         $buf = $leitor.ReadBytes($tamanho)
         if ($buf.Length -ne $tamanho) { throw 'Ativação truncada.' }
         $pedido = [Convert]::ToBase64String($buf)

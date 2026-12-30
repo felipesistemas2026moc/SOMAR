@@ -63,7 +63,11 @@ func mudarPausa(delta int) {
 	}
 }
 func vigiar(cmd *exec.Cmd, fim <-chan struct{}) {
-	hi, lo := limitesTermicos(os.Getenv("TRIO_TERMICO"))
+	lim := os.Getenv("SOMAR_TERMICO")
+	if lim == "" {
+		lim = os.Getenv("TRIO_TERMICO")
+	}
+	hi, lo := limitesTermicos(lim)
 	if hi == 0 {
 		return
 	}

@@ -55,7 +55,7 @@ def build(out,cache,platforms,nativo):
             print(dst.name,dst.stat().st_size,hashlib.sha256(dst.read_bytes()).hexdigest())
         goroot=Path(subprocess.check_output(['go','env','GOROOT'],text=True).strip())
         if 'windows' in platforms:
-            exe=compilar('windows','TrioIA.exe')
+            exe=compilar('windows','SOMAR.exe')
             with zipfile.ZipFile(exe,'a',compression=zipfile.ZIP_DEFLATED,compresslevel=8) as pack:
                 with zipfile.ZipFile(obter('win-cpu-x64.zip')) as cpu,zipfile.ZipFile(obter('win-vulkan-x64.zip')) as gpu:
                     if not WIN.issubset(cpu.namelist()):raise ValueError('Pacote de CPU incompleto')
@@ -68,22 +68,24 @@ def build(out,cache,platforms,nativo):
                 for name in ['libstdc++-6.dll','libgcc_s_seh-1.dll','libwinpthread-1.dll','LICENSE-GCC.txt','LICENSE-winpthread.txt']:
                     pack.write(nativo/'windows'/name,name)
                 pack.write(ROOT.parent/'LICENSE-llama.cpp.txt','LICENSE-llama.cpp.txt')
+                for notice in ('LICENSE','NOTICE'):pack.write(ROOT.parent/notice,notice)
                 pack.write(goroot/'LICENSE','LICENSE-Go.txt')
-                for script in ('laboratorio_ffn.py','pipeline_qwen.py','trio_mcp.py','laboratorio_telemetria.py','fluxo.py','fluxo_winrm.ps1'):
+                for script in ('laboratorio_ffn.py','pipeline_qwen.py','trio_mcp.py','laboratorio_telemetria.py','fluxo.py','somar.py','fluxo_winrm.ps1'):
                     pack.write(ROOT/script,script)
             entregar(exe)
         if 'linux' in platforms:
-            app=compilar('linux','TrioIA')
-            output=work/'TrioIA-Linux-x64.tar.gz'
+            app=compilar('linux','SOMAR')
+            output=work/'SOMAR-Linux-x64.tar.gz'
             with tarfile.open(output,'w:gz',compresslevel=7) as dst:
                 def add(name,data,mode=0o755):
-                    info=tarfile.TarInfo('TrioIA-Linux/'+name)
+                    info=tarfile.TarInfo('SOMAR-Linux/'+name)
                     info.size,info.mode=len(data),mode
                     dst.addfile(info,io.BytesIO(data))
-                add('TrioIA',app.read_bytes())
+                add('SOMAR',app.read_bytes())
+                for notice in ('LICENSE','NOTICE'):add(notice,(ROOT.parent/notice).read_bytes(),0o644)
                 add('LICENSE-Go.txt',(goroot/'LICENSE').read_bytes(),0o644)
                 add('LEIA-ME.md',(ROOT/'LEIA-ME.md').read_bytes(),0o644)
-                for script in ('laboratorio_ffn.py','pipeline_qwen.py','trio_mcp.py','laboratorio_telemetria.py','fluxo.py','fluxo_winrm.ps1'):
+                for script in ('laboratorio_ffn.py','pipeline_qwen.py','trio_mcp.py','laboratorio_telemetria.py','fluxo.py','somar.py','fluxo_winrm.ps1'):
                     add(script,(ROOT/script).read_bytes(),0o644)
                 with tarfile.open(obter('ubuntu-x64.tar.gz')) as src:
                     required=LINUX.copy()

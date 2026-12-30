@@ -19,4 +19,4 @@ $parametros = @((Join-Path $PSScriptRoot 'gestor\build.py'), '--saida', $Saida, 
 if ($Pacotes) { $parametros += @('--pacotes', $Pacotes) }
 if ($Alvo -ne 'ambos') { $parametros += @('--alvo', $Alvo) }
 & python @parametros
-if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o pacote do Trio IA' }
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o pacote do SOMAR' }

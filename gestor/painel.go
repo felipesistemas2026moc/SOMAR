@@ -32,6 +32,9 @@ func painel(parent context.Context) error {
 	key := segredo() + segredo()
 	base := "http://" + l.Addr().String()
 	url := base + "/#" + key
+	if os.Getenv("SOMAR_VIEW") == "lab" {
+		url = base + "/?view=lab#" + key
+	}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

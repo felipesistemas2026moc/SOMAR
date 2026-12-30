@@ -1,4 +1,4 @@
-"""Trio IA 0.8 · inferência CPU de Qwen2.5 denso em estágios locais ou SSH.
+"""SOMAR 0.9 · inferência CPU de Qwen2.5 denso em estágios locais ou SSH.
 
 Use fluxo --plano arquivo.json --comparar ou fluxo --plano arquivo.json --consultar.
 A sessão usa um único processo por trecho, cache KV separado por pergunta e
@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 
+from somar import History, Planner, batches, widths, signature, cpu_id
 from laboratorio_ffn import Motor, receber, medir_particao
 from pipeline_qwen import Trecho, Vocabulario, MODELOS, PERGUNTAS, CTX, conferir
 
@@ -28,7 +29,7 @@ def inteiro(x, baixo, alto):
 
 
 def particao(valor, bloco):
-    if valor == 'inteiro':
+    if valor in ('inteiro','projecoes'):
         return [bloco]
     if valor == 'auto':
         return None
@@ -39,11 +40,25 @@ def particao(valor, bloco):
 
 
 def validar_no(no, dim, bloco):
-    if not isinstance(no,dict) or set(no)-{'ssh','winrm','usuario','programa','modelo','fim','threads','grupos','cpus'}:
+    if not isinstance(no,dict) or set(no)-{'ssh','winrm','usuario','programa','modelo','fim','threads','grupos','cpus','camadas','por_camada'}:
         raise ValueError("campos do estágio inválidos")
     inteiro(no.get('threads'),1,512)
     inteiro(no.get('fim'),1,dim.camadas)
     particao(no.get('grupos','auto'),bloco)
+    individual=no.get('por_camada',False)
+    if type(individual) is not bool or individual and no.get('grupos')!='projecoes':
+        raise ValueError('por_camada requer grupos projecoes')
+    layers=no.get('camadas',{})
+    if not isinstance(layers,dict) or (layers and no.get('grupos')!='projecoes'):
+        raise ValueError('camadas requer grupos projecoes')
+    for key,overrides in layers.items():
+        if (not re.fullmatch(r'0|[1-9][0-9]?',str(key)) or not isinstance(overrides,dict)
+                or not overrides or set(overrides)-{'gate','up','down'}):
+            raise ValueError('camada ou projeção inválida')
+        for values in overrides.values():
+            if not isinstance(values,list):
+                raise ValueError('use uma lista por projeção')
+            particao(values,bloco)
     ids=no.get('cpus',[])
     if not isinstance(ids,list) or any(type(i)!=int or not 0<=i<65536 for i in ids) or len(ids)!=len(set(ids)):
         raise ValueError("CPUs lógicas inválidas")
@@ -55,8 +70,8 @@ def validar_no(no, dim, bloco):
     if 'winrm' in no:
         if 'ssh' in no or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*',no['winrm']):
             raise ValueError('nome do servidor WinRM inválido')
-        if not re.fullmatch(r'[a-zA-Z]:\\(?:[^":<>|?*\r\n]+\\)?TrioIA\.exe',no.get('programa',''),re.I):
-            raise ValueError('use o caminho absoluto do TrioIA.exe no Windows')
+        if not re.fullmatch(r'[a-zA-Z]:\\(?:[^":<>|?*\r\n]+\\)?(?:TrioIA|SOMAR)\.exe',no.get('programa',''),re.I):
+            raise ValueError('use o caminho absoluto do SOMAR.exe no Windows')
         if not re.fullmatch(r'[a-zA-Z]:\\[^":<>|?*\r\n]+\.gguf',path,re.I):
             raise ValueError('use o caminho absoluto do GGUF no Windows')
         if 'usuario' in no and not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@\\-]*',no['usuario']):
@@ -68,17 +83,22 @@ def validar_no(no, dim, bloco):
             if not re.fullmatch(r'(?:/[a-zA-Z0-9_./-]+|[a-zA-Z]:[\\/][a-zA-Z0-9_./\\-]+)',no.get(k,'')):
                 raise ValueError('use caminhos SSH absolutos sem espaços')
     elif 'programa' in no:
-        raise ValueError('o executável local é o próprio Trio IA')
+        raise ValueError('o executável local é o próprio SOMAR')
 
 
 def validar(plano):
-    if not isinstance(plano,dict) or set(plano)-{'arquitetura','bloco','consultas','tokens','estagios','amostras'}:
+    if not isinstance(plano,dict) or set(plano)-{'arquitetura','bloco','consultas','tokens','estagios','amostras','adaptar','historico','verificar'}:
         raise ValueError("campos do plano inválidos")
     arch=plano.get('arquitetura','05')
     if arch not in MODELOS:
         raise ValueError("use arquitetura 05, 14 ou 32 do catálogo")
     dim=MODELOS[arch]
-    bloco=inteiro(plano.get('bloco',8),1,8)
+    bloco=inteiro(plano.get('bloco',8),1,32)
+    for key in ('adaptar','historico','verificar'):
+        if key in plano and type(plano[key]) is not bool:
+            raise ValueError('controle booleano inválido')
+    if bloco>8 and not plano.get('adaptar',True):
+        raise ValueError('blocos maiores que oito exigem adaptação')
     qtd=inteiro(plano.get('consultas',2),1,32)
     tokens=inteiro(plano.get('tokens',16),1,CTX)
     amostras=inteiro(plano.get('amostras',5),1,200)
@@ -91,12 +111,25 @@ def validar(plano):
         validar_no(no,dim,bloco)
         if no['fim']<=inicio:
             raise ValueError("os cortes devem ser crescentes")
+        layers=no.get('camadas',{})
+        if any(not inicio<=int(key)<no['fim'] for key in layers):
+            raise ValueError('camada fora do estágio')
+        grouping=no.get('grupos','projecoes' if bloco>8 else 'auto')
+        if grouping=='auto' and bloco>8:
+            grouping='projecoes'
+        flex=plano.get('adaptar',bloco>8 or grouping=='projecoes')
+        if not flex and grouping=='projecoes':
+            raise ValueError('projeções exigem adaptação')
         configs.append(dict(arquitetura=arch,bloco=bloco,vagas=qtd,inicio=inicio,
             fim=no['fim'],amostras=amostras,threads=no['threads'],
-            grupos=no.get('grupos','auto'),cpus=no.get('cpus',[])))
+            grupos=grouping,cpus=no.get('cpus',[]),camadas=layers,por_camada=no.get('por_camada',False),
+            adaptar=flex,historico=plano.get('historico',True)))
         inicio=no['fim']
     if inicio!=dim.camadas:
         raise ValueError("faltam camadas no fim do modelo")
+    if any(c['adaptar'] for c in configs):
+        for cfg in configs:
+            cfg['adaptar']=True
     return dim,qtd,tokens,configs
 
 
@@ -118,13 +151,15 @@ def afinidade(ids):
 
 def agente(a):
     inp,out=sys.stdin.buffer,sys.stdout.buffer
-    cfg=json.loads(inp.readline(8192))
+    cfg=json.loads(inp.readline(131072))
     dim=MODELOS[cfg['arquitetura']]
     inicio=inteiro(cfg['inicio'],0,dim.camadas-1)
     fim=inteiro(cfg['fim'],inicio+1,dim.camadas)
-    bloco=inteiro(cfg['bloco'],1,8)
+    bloco=inteiro(cfg['bloco'],1,32)
     vagas=inteiro(cfg['vagas'],1,32)
     n=inteiro(cfg['amostras'],1,200)
+    validar_no(dict(modelo=a.modelo,fim=fim,threads=cfg['threads'],grupos=cfg['grupos'],
+                    camadas=cfg.get('camadas',{}),por_camada=cfg.get('por_camada',False),cpus=cfg['cpus']),dim,bloco)
     grupos=particao(cfg['grupos'],bloco)
     ids=cfg['cpus']
     if not isinstance(ids,list) or any(type(i)!=int or not 0<=i<65536 for i in ids):
@@ -138,14 +173,23 @@ def agente(a):
         medicao=medir_particao(args,motor,motor.ler(a.modelo,inicio))
         grupos=medicao['recomendado']
     grupos=grupos or [1]
+    flexible=cfg['adaptar']
+    hist=History(cfg['historico'] and cfg['grupos']=='projecoes')
+    planner=None
+    if cfg['grupos']=='projecoes':
+        planner=Planner(motor,dim,cfg,a.modulo,hist)
     parte=Trecho(motor,a.modelo,inicio,fim,not cfg['consulta'],bloco,
-                 dim=dim,vagas=vagas,grupos=grupos,verificado=True)
+                 dim=dim,vagas=vagas,grupos=grupos,verificado=True,flex=flexible,planner=planner)
     try:
-        print(json.dumps(dict(versao=8,camadas=[inicio,fim],grupos=grupos,
+        if flexible and bloco>1:
+            parte.variant(bloco,True)
+        profile=dict(decisoes=planner.counts,reusos=planner.reused,
+                     persistente=hist.db is not None) if planner else None
+        print(json.dumps(dict(versao=9,perfil=profile,camadas=[inicio,fim],grupos=grupos,
                               medicao=medicao,modulo=a.modulo)),flush=True)
         while raw:=inp.read(1):
             nt=raw[0]
-            if nt not in (1,bloco):
+            if nt not in (widths(bloco) if flexible else (1,bloco)):
                 raise ValueError('lote incompatível')
             emitir,otimizar=receber(inp,2)
             if emitir>1 or otimizar>1:
@@ -164,6 +208,7 @@ def agente(a):
             out.flush()
     finally:
         parte.fechar()
+        hist.close()
 
 
 class Estagio:
@@ -193,11 +238,11 @@ class Estagio:
         try:
             self.enviar(json.dumps(dict(cfg,consulta=consulta)).encode()+b'\n',0)
             self.proc.stdin.flush()
-            linha=self.proc.stdout.readline(8192)
+            linha=self.proc.stdout.readline(65536)
             if not linha:
                 raise RuntimeError("o estágio encerrou antes de carregar o trecho")
             self.info=json.loads(linha)
-            if self.info['versao']!=8 or self.info['camadas']!=[cfg['inicio'],cfg['fim']]:
+            if self.info['versao']!=9 or self.info['camadas']!=[cfg['inicio'],cfg['fim']]:
                 raise ValueError("versão ou intervalo de camadas incompatível")
         except BaseException:
             self.fechar()
@@ -229,11 +274,17 @@ class Estagio:
             self.proc.wait()
         self.proc.stdout.close()
 
-def entrada(perguntas,bloco):
+def entrada(perguntas,bloco,adaptar=False):
     # A máscara impede que uma pergunta veja o cache de outra. O último
     # token de cada pergunta entra na primeira rodada de emissão.
     pares=[(s,i) for s,q in enumerate(perguntas) for i in range(len(q)-1)]
     grupos=[]
+    if adaptar:
+        pos=0
+        for k in batches(len(pares),bloco):
+            grupos.append(pares[pos:pos+k])
+            pos+=k
+        return grupos
     i=0
     while i<len(pares):
         n=bloco if i+bloco<=len(pares) else 1
@@ -245,6 +296,10 @@ def entrada(perguntas,bloco):
 def rodada(estagios,perguntas,bloco,limite,sobrepor,otimizar,vocab=None):
     # Uma fila de ativações por fronteira. Cada estágio tem uma só chamada
     # em voo. Jobs distintos podem ocupar simultaneamente máquinas distintas.
+    flexible=getattr(estagios[0],'cfg',{}).get('adaptar',False)
+    if flexible and not otimizar:
+        bloco=max(k for k in widths(bloco) if k<=8)
+    adapt=flexible and otimizar
     hist=[list(q) for q in perguntas]
     filas=[deque() for _ in estagios]
     ocupado=set()
@@ -254,13 +309,13 @@ def rodada(estagios,perguntas,bloco,limite,sobrepor,otimizar,vocab=None):
     primeiros=[]
     def inserir(lugares,emitir):
         while lugares:
-            n=bloco if len(lugares)>=bloco else 1
+            n=next(k for k in widths(bloco) if k<=len(lugares)) if adapt else (bloco if len(lugares)>=bloco else 1)
             lote,lugares=lugares[:n],lugares[n:]
             dados=struct.pack('<%di'%n,*(hist[s][pos] for s,pos in lote))
             filas[0].append((lote,dados,emitir))
     # As filas são FIFO. Cada emissão passa por todos os estágios depois
     # das linhas de entrada de que depende, sem barreira entre PCs.
-    for lote in entrada(perguntas,bloco):
+    for lote in entrada(perguntas,bloco,adapt):
         inserir(lote,False)
     inserir([(s,len(q)-1) for s,q in enumerate(perguntas)],True)
     pendentes={}
@@ -345,8 +400,25 @@ def executar(a):
             estagios=[p.info for p in partes])),flush=True)
         def medir(sobrepor,otimizar):
             return rodada(partes,perguntas,bloco,tokens,sobrepor,otimizar,vocab)
+        key=signature('run',cpu_id(),a.modulo,configs,tokens,
+                      [(no.get('ssh'),no.get('winrm')) for no in nos])
+        history=History(configs[0]['historico'] and configs[0]['adaptar'])
+        previous=history.read(key,7) or {}
         if a.consultar:
-            ids,med=medir(not a.serie,not a.inteiro)
+            use=not a.inteiro and not (isinstance(previous,dict) and previous.get('evitar'))
+            ids,med=medir(not a.serie,use)
+            if not use and not a.inteiro:
+                med['historico']=previous.get('reason','control')
+            med['estrategia']='adaptive' if use else 'control'
+            if use and plano.get('verificar',configs[0]['adaptar'] and plano.get('arquitetura')=='32'):
+                reference,base=medir(False,False)
+                extra=base['segundos']
+                if ids!=reference:
+                    history.save(key,dict(evitar=True,reason='token'))
+                    extra=med['segundos']
+                    ids,med=reference,base
+                    med.update(estrategia='control',rejeitado=True)
+                med['validacao_s']=extra
             print(json.dumps(med))
             for i,seq in enumerate(ids):
                 if a.painel:
@@ -368,12 +440,21 @@ def executar(a):
                 med['divergentes']=diff
                 dados[k].append(med)
                 print(json.dumps(dict(modo=k,rodada=i+1,**med)),flush=True)
+        if configs[0]['adaptar']:
+            selected='grupos_pipeline' if len(partes)>1 else 'grupos_serie'
+            control=selected.replace('grupos','inteiro')
+            failed=any(r['divergentes'] for k,rows in dados.items() if k.startswith('grupos') for r in rows)
+            losses=sum(a['segundos']>b['segundos']*1.05 for a,b in zip(dados[selected],dados[control]))
+            slow=losses>=2 and losses>len(dados[selected])/2
+            history.save(key,dict(evitar=failed or slow,reason='token' if failed else ('cost' if slow else 'ok')))
         for k,rows in dados.items():
             print(json.dumps(dict(resumo=k,mediana_tps=statistics.median(r['tps'] for r in rows),
                 mediana_s=statistics.median(r['segundos'] for r in rows),
                 divergentes=sum(r['divergentes'] for r in rows),
                 tokens=sum(r['tokens'] for r in rows))),flush=True)
     finally:
+        if 'history' in locals():
+            history.close()
         for parte in partes:
             parte.fechar()
         if vocab:
@@ -410,5 +491,5 @@ if __name__=='__main__':
             if a.painel:
                 print(json.dumps(dict(erro=str(exc)[:350])),flush=True)
             else:
-                print(f"Trio IA · {exc}",file=sys.stderr)
+                print(f"SOMAR · {exc}",file=sys.stderr)
             sys.exit(1)

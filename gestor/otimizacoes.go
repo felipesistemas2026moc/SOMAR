@@ -59,7 +59,7 @@ func (p *plano) prepararExtras() error {
 			cpu = true
 		}
 		if d.par != nil && (op.Duplo || op.Comprimir) && !d.par.hw.Expansoes {
-			return fmt.Errorf("atualize %s para o Trio IA 0.8", d.Nome)
+			return fmt.Errorf("atualize %s para o SOMAR 0.9", d.Nome)
 		}
 		if op.Duplo && d.Threads < 2 {
 			return fmt.Errorf("%s precisa de pelo menos duas threads para duas instâncias", d.Nome)

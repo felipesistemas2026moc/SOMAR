@@ -1,0 +1,36 @@
+{
+  "Limites": [
+    24,
+    7,
+    9,
+    17,
+    5,
+    24,
+    19,
+    7,
+    24,
+    6
+  ],
+  "PCs": [
+    {
+      "Arquivo": "C:/Models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "Contexto": 512,
+      "Slots": 2,
+      "Threads": 6
+    },
+    {
+      "Arquivo": "/data/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "Contexto": 512,
+      "Programa": "/opt/SOMAR-Linux/SOMAR",
+      "SSH": "linux-node",
+      "Slots": 2,
+      "Threads": 2
+    }
+  ],
+  "Politica": "sustentavel",
+  "Teste": {
+    "Consultas": 10,
+    "Repeticoes": 3,
+    "Tokens": 24
+  }
+}

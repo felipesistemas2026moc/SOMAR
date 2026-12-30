@@ -55,17 +55,20 @@ type retorno struct {
 	Dados       metricas
 }
 type prontoFila struct {
-	Hash, Erro string
-	Calibravel bool
+	Hash, Erro, Perfil string
+	Calibravel         bool
 }
 type agenteFila struct {
-	calibravel bool
-	latenciaMS float64
-	id, vagas  int
-	cmd        *exec.Cmd
-	pipe       io.WriteCloser
-	dec        *json.Decoder
-	enc        *json.Encoder
+	chave         string
+	perfil        perfilLocal
+	pausas, frias int
+	calibravel    bool
+	latenciaMS    float64
+	id, vagas     int
+	cmd           *exec.Cmd
+	pipe          io.WriteCloser
+	dec           *json.Decoder
+	enc           *json.Encoder
 }
 
 var nomeSSH = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$`)
@@ -122,7 +125,7 @@ func servirFila(ctx context.Context) error {
 		return e.Encode(prontoFila{Erro: err.Error()})
 	}
 	defer s.fechar()
-	if err = e.Encode(prontoFila{Hash: hash, Calibravel: true}); err != nil {
+	if err = e.Encode(prontoFila{Hash: hash, Calibravel: true, Perfil: chavePerfil("worker", localHW.CPU, localHW.Modulo, localHW.Cores, hash, inicio, os.Getenv("SOMAR_TERMICO"), os.Getenv("TRIO_TERMICO"))}); err != nil {
 		return err
 	}
 	var tx sync.Mutex
@@ -209,6 +212,9 @@ func abrirAgente(ctx context.Context, id int, p pcFila, bench bool) (*agenteFila
 		return nil, "", err
 	}
 	a.calibravel = r.Calibravel
+	if len(r.Perfil) == 64 {
+		a.chave = chavePerfil("queue", r.Perfil, p)
+	}
 	return a, r.Hash, nil
 }
 func (a *agenteFila) fechar() {
@@ -235,7 +241,7 @@ func ordemFila(tarefas []trabalho, politica string) []int {
 	for i := range ids {
 		ids[i] = i
 	}
-	if politica == "longas" || politica == "adaptativa" {
+	if politica == "longas" || politica == "adaptativa" || politica == "sustentavel" {
 		sort.SliceStable(ids, func(i, j int) bool {
 			a, b := tarefas[ids[i]], tarefas[ids[j]]
 			na, nb := max(a.Tokens, a.Geracao.Tokens), max(b.Tokens, b.Geracao.Tokens)
@@ -289,14 +295,24 @@ func escolherIndice(ids []int, tarefas []trabalho, curta bool) (int, []int) {
 func agendar(ctx context.Context, agentes []*agenteFila, tarefas []trabalho, politica string) ([]retorno, error) {
 	inicio := time.Now()
 	ordem := ordemFila(tarefas, politica)
+	sust := politica == "sustentavel"
+	if sust {
+		agentes = append([]*agenteFila(nil), agentes...)
+		sort.SliceStable(agentes, func(i, j int) bool { return agentes[i].latenciaMS < agentes[j].latenciaMS })
+	}
+	tempos := make([]time.Time, len(tarefas))
 	menor := 0.
-	if politica == "adaptativa" {
-		for _, a := range agentes {
-			if a.latenciaMS > 0 && (menor == 0 || a.latenciaMS < menor) {
-				menor = a.latenciaMS
+	maisRapido := func() {
+		menor = 0
+		if politica == "adaptativa" || sust {
+			for _, a := range agentes {
+				if a.latenciaMS > 0 && (menor == 0 || a.latenciaMS < menor) {
+					menor = a.latenciaMS
+				}
 			}
 		}
 	}
+	maisRapido()
 	// Uma conexão multiplexada por PC. Somente o coordenador decide o próximo
 	// índice. Uma vaga liberada recebe logo a próxima pergunta da fila.
 	vida, cancel := context.WithCancel(ctx)
@@ -310,6 +326,7 @@ func agendar(ctx context.Context, agentes []*agenteFila, tarefas []trabalho, pol
 		indice, ordem = escolherIndice(ordem, tarefas, menor > 0 && a.latenciaMS > menor*1.15)
 		t := tarefas[indice]
 		t.ID = indice
+		tempos[indice] = time.Now()
 		if err := a.enc.Encode(t); err != nil {
 			return err
 		}
@@ -326,7 +343,7 @@ func agendar(ctx context.Context, agentes []*agenteFila, tarefas []trabalho, pol
 	for v := 0; proxima < len(tarefas); v++ {
 		antes := proxima
 		for _, a := range agentes {
-			if a.vagas > v && proxima < len(tarefas) {
+			if a.capacidade() > v && proxima < len(tarefas) {
 				if err := mandar(a); err != nil {
 					return nil, err
 				}
@@ -369,6 +386,10 @@ func agendar(ctx context.Context, agentes []*agenteFila, tarefas []trabalho, pol
 				return nil, fmt.Errorf("PC %d, consulta %d: %s", a.id, r.ID+1, r.Erro)
 			}
 			delete(pendentes[a], r.ID)
+			if sust {
+				a.aprender(time.Since(tempos[r.ID]).Seconds()*1000, r)
+				maisRapido()
+			}
 			r.PC = a.id
 			r.ConclusaoMS = time.Since(inicio).Seconds() * 1000
 			resultados[r.ID] = r
@@ -376,7 +397,7 @@ func agendar(ctx context.Context, agentes []*agenteFila, tarefas []trabalho, pol
 			if len(pendentes[a]) > 0 || proxima < len(tarefas) {
 				ler(a)
 			}
-			if proxima < len(tarefas) {
+			for proxima < len(tarefas) && len(pendentes[a]) < a.capacidade() {
 				if err := mandar(a); err != nil {
 					return nil, err
 				}
@@ -389,8 +410,8 @@ func (p planoFila) validar() error {
 	if len(p.PCs) == 0 {
 		return errors.New("informe pelo menos um PC")
 	}
-	if p.Politica != "" && p.Politica != "dinamica" && p.Politica != "longas" && p.Politica != "adaptativa" {
-		return errors.New("política desconhecida. Use dinamica, longas ou adaptativa")
+	if p.Politica != "" && p.Politica != "dinamica" && p.Politica != "longas" && p.Politica != "adaptativa" && p.Politica != "sustentavel" {
+		return errors.New("política desconhecida. Use dinamica, longas, adaptativa ou sustentavel")
 	}
 	n, teto := len(p.Perguntas), p.Geracao.Tokens
 	if p.Teste != nil {
@@ -529,6 +550,16 @@ func executarFila(ctx context.Context, args []string) error {
 		}
 		fmt.Println()
 	}
+	if p.Politica == "sustentavel" {
+		for _, a := range agentes {
+			if a.chave != "" {
+				a.chave = chavePerfil(a.chave, p.Teste != nil, p.Geracao.Tokens)
+			}
+			a.perfil = lerPerfil(a.chave)
+			a.latenciaMS = a.perfil.MSPorToken
+			fmt.Printf("PC %d · histórico %.2f ms/token · %d de %d vagas\n", a.id, a.latenciaMS, a.capacidade(), a.vagas)
+		}
+	}
 	var taxas []float64
 	for range repeticoes {
 		inicio = time.Now()
@@ -555,6 +586,14 @@ func executarFila(ctx context.Context, args []string) error {
 		velocidade := float64(soma) / elapsed
 		taxas = append(taxas, velocidade)
 		fmt.Printf("Consultas por PC %v · %d tokens · %.3f s · %.2f tokens/s\n", contagem, soma, elapsed, velocidade)
+		if p.Politica == "sustentavel" {
+			for i, a := range agentes {
+				if contagem[i] > 0 {
+					a.perfil.salvar(a.chave)
+					fmt.Printf("PC %d · média móvel %.2f ms/token · %d de %d vagas\n", a.id, a.latenciaMS, a.capacidade(), a.vagas)
+				}
+			}
+		}
 		sort.Float64s(concluidas)
 		fmt.Printf("Conclusão desde a entrada no lote · mediana %.0f ms · p95 %.0f ms\n", mediana(concluidas), concluidas[len(concluidas)-1-len(concluidas)/20])
 		for i, v := range sensores {

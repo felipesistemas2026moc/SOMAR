@@ -1,0 +1,17 @@
+{
+  "adaptar": true,
+  "amostras": 5,
+  "arquitetura": "05",
+  "bloco": 32,
+  "consultas": 2,
+  "estagios": [
+    {
+      "fim": 24,
+      "grupos": "projecoes",
+      "modelo": "C:/Models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "threads": 6
+    }
+  ],
+  "tokens": 6,
+  "verificar": true
+}

@@ -27,3 +27,9 @@ __pycache__/
 *.local.json
 Thumbs.db
 .DS_Store
+/.somar/
+*.sqlite3
+*.sqlite3-*
+/SHA256SUMS
+/.profiles/
+*.out

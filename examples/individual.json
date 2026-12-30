@@ -1,0 +1,41 @@
+{
+  "amostras": 3,
+  "arquitetura": "05",
+  "bloco": 32,
+  "consultas": 2,
+  "estagios": [
+    {
+      "camadas": {
+        "0": {
+          "down": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "gate": [
+            16,
+            16
+          ],
+          "up": [
+            8,
+            8,
+            8,
+            8
+          ]
+        }
+      },
+      "fim": 24,
+      "grupos": "projecoes",
+      "modelo": "C:/Models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "por_camada": true,
+      "threads": 6
+    }
+  ],
+  "tokens": 6,
+  "verificar": true
+}

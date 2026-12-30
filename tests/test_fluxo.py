@@ -51,7 +51,7 @@ class Fluxo(unittest.TestCase):
                 particao(ruim,8)
 
     def test_controles(self):
-        for k,v in [('consultas',33),('tokens',65),('bloco',9),('segredo','x'),('arquitetura','MoE')]:
+        for k,v in [('consultas',33),('tokens',65),('bloco',33),('segredo','x'),('arquitetura','MoE')]:
             with self.assertRaises(ValueError):
                 validar(dict(estagios=[pc(24)],**{k:v}))
         for valor in ['-o','x;who','x y','x&y']:

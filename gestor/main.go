@@ -189,17 +189,18 @@ func linhaComando(ctx context.Context, args []string) error {
 			fmt.Printf("%d tokens · %.2f tokens/s · %.2f s\n", stats.Tokens, stats.Velocidade, stats.Segundos)
 		}
 	default:
-		fmt.Println("Trio IA 0.8 · Windows e Linux x86-64 · llama.cpp b13801")
-		fmt.Println("./TrioIA                         painel local")
-		fmt.Println("./TrioIA auxiliar [threads]      auxiliar no terminal")
-		fmt.Println("./TrioIA coordenador [threads]   coordenador no terminal")
-		fmt.Println("./TrioIA fila plano.json         réplicas locais ou por SSH")
-		fmt.Println("./TrioIA fluxo --help            inferência Qwen em N estágios com agrupamento local")
-		fmt.Println("./TrioIA estagios --help         protótipo Qwen2.5 de 0,5B com Python")
-		fmt.Println("./TrioIA ffn --help              laboratório de matrizes com Python")
-		fmt.Println("./TrioIA telemetria --help        previsão offline com Python e NumPy")
-		fmt.Println("./TrioIA mcp                     consulta local por stdio com Python e SDK mcp")
-		fmt.Println("./TrioIA nuvem [agente.json]     auxiliar por VPN privada")
+		fmt.Println("SOMAR 0.9 · Windows e Linux x86-64 · llama.cpp b13801")
+		fmt.Println("./SOMAR studio | optimizer       painel local ou laboratório")
+		fmt.Println("Aliases: engine=fluxo, core=fila, link=coordenador, node=auxiliar, cloud=nuvem")
+		fmt.Println("./SOMAR auxiliar [threads]      auxiliar no terminal")
+		fmt.Println("./SOMAR coordenador [threads]   coordenador no terminal")
+		fmt.Println("./SOMAR fila plano.json         réplicas locais ou por SSH")
+		fmt.Println("./SOMAR fluxo --help            inferência Qwen em N estágios com agrupamento local")
+		fmt.Println("./SOMAR estagios --help         protótipo Qwen2.5 de 0,5B com Python")
+		fmt.Println("./SOMAR ffn --help              laboratório de matrizes com Python")
+		fmt.Println("./SOMAR telemetria --help        previsão offline com Python e NumPy")
+		fmt.Println("./SOMAR mcp                     consulta local por stdio com Python e SDK mcp")
+		fmt.Println("./SOMAR nuvem [agente.json]     auxiliar por VPN privada")
 		return nil
 	}
 }
@@ -257,12 +258,24 @@ func ferramenta(ctx context.Context, nome string, args []string) error {
 	return cmd.Run()
 }
 func main() {
+	if len(os.Args) > 1 {
+		aliases := map[string]string{"core": "fila", "engine": "fluxo", "link": "coordenador", "node": "auxiliar", "cloud": "nuvem"}
+		if cmd, ok := aliases[os.Args[1]]; ok {
+			os.Args[1] = cmd
+		}
+		if len(os.Args) == 2 && (os.Args[1] == "studio" || os.Args[1] == "optimizer") {
+			if os.Args[1] == "optimizer" {
+				os.Setenv("SOMAR_VIEW", "lab")
+			}
+			os.Args = os.Args[:1]
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	var err error
 	if len(os.Args) > 1 && os.Args[1] == "fila" {
 		defer stop()
 		if err = executarFila(ctx, os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "Trio IA ·", err)
+			fmt.Fprintln(os.Stderr, "SOMAR ·", err)
 			stop()
 			os.Exit(1)
 		}
@@ -285,7 +298,7 @@ func main() {
 	} else if len(os.Args) > 1 && os.Args[1] == "--fila-interna" {
 		err = servirFila(ctx)
 	} else {
-		fmt.Printf("Trio IA 0.8 · %s · %d núcleos · %d GPU(s) Vulkan\n", localHW.CPU, len(localHW.Cores), len(localHW.GPUs))
+		fmt.Printf("SOMAR 0.9 · %s · %d núcleos · %d GPU(s) Vulkan\n", localHW.CPU, len(localHW.Cores), len(localHW.GPUs))
 		if len(os.Args) > 1 {
 			err = linhaComando(ctx, os.Args[1:])
 		} else {
@@ -296,7 +309,7 @@ func main() {
 	interrompido := ctx.Err() != nil
 	stop()
 	if err != nil && !interrompido {
-		fmt.Fprintln(os.Stderr, "Trio IA ·", err)
+		fmt.Fprintln(os.Stderr, "SOMAR ·", err)
 		os.Exit(1)
 	}
 }

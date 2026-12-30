@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560" role="img">
+<title>Local and distributed CPU inference experiments</title>
+<rect width="1120" height="560" rx="22" fill="#091829"/>
+<g font-family="DejaVu Sans, Arial, sans-serif" fill="#f8fafc">
+<text x="44" y="48" font-size="16" font-weight="700" fill="#55e2c7">SOMAR   /   CPU LAB     +     QWEN2.5  0.5B   ·   Q4_K_M</text>
+<text x="44" y="94" font-size="32" font-weight="700" fill="#f1f6fb">How fast did two short requests finish?</text>
+<text x="44" y="129" font-size="19" font-weight="400" fill="#b8cadc">Median output tokens/s including prompt processing   ·   higher is better</text>
+<text x="44" y="182" font-size="16" font-weight="700" fill="#a7cfff">ONE PC     /     Windows     ·     10 rounds per version</text>
+<text x="44" y="339" font-size="16" font-weight="700" fill="#a7cfff">TWO PCs     /     Linux + Windows over SSH     ·     5 rounds per strategy</text>
+<text x="44" y="225" font-size="19" font-weight="400" fill="#f1f6fb">Trio IA 0.8   /   8 + single tails</text>
+<rect x="403" y="206" width="397.2" height="22" rx="5" fill="#96acc6"/>
+<text x="988" y="225" font-size="21" font-weight="700" fill="#96acc6">23.09</text>
+<text x="44" y="274" font-size="19" font-weight="400" fill="#f1f6fb">SOMAR 0.9   /   adaptive widths</text>
+<rect x="403" y="255" width="565.0" height="22" rx="5" fill="#55e2c7"/>
+<text x="988" y="274" font-size="21" font-weight="700" fill="#55e2c7">32.85</text>
+<text x="44" y="383" font-size="19" font-weight="400" fill="#f1f6fb">Serial   /   control</text>
+<rect x="403" y="364" width="249.8" height="22" rx="5" fill="#96acc6"/>
+<text x="988" y="383" font-size="21" font-weight="700" fill="#96acc6">14.53</text>
+<text x="44" y="432" font-size="19" font-weight="400" fill="#f1f6fb">Overlapped   /   control</text>
+<rect x="403" y="413" width="411.8" height="22" rx="5" fill="#82baff"/>
+<text x="988" y="432" font-size="21" font-weight="700" fill="#82baff">23.94</text>
+<text x="44" y="481" font-size="19" font-weight="400" fill="#f1f6fb">Overlapped   /   adaptive</text>
+<rect x="403" y="462" width="391.6" height="22" rx="5" fill="#55e2c7"/>
+<text x="988" y="481" font-size="21" font-weight="700" fill="#55e2c7">22.77</text>
+<text x="44" y="527" font-size="17" font-weight="400" fill="#b8cadc">6 output tokens per request   ·   excludes startup and external verification   ·   no dedicated GPU</text>
+</g></svg>
