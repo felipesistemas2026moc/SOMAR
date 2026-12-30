@@ -2,6 +2,10 @@
 
 30 December 2026 · Felipe Sistemas · Experimental release 0.9.0
 
+**30 December 2026 · [Matrix 1.3.0-rc1](MATRIX.md)** compares consecutive layers, split matrices and Equilíbrio on Qwen2.5-32B. [Read the complete experiments in Portuguese](SOMAR-MATRIX.pt-BR.md).
+
+**Follow-up study.** The [SOMAR Matrix notebook in Portuguese](SOMAR-MATRIX.pt-BR.md) covers a separate three-host CPU prototype, paired 14B and 32B measurements, numerical disagreements and a proposed study of processor cache use. The release results and archived datasets below retain their original scope.
+
 **The strongest result on this hardware was local prompt processing.** The new strategy reduced calls into the inference graph for two short requests from 20 to 10. Total batch time fell from a median 520 ms under Trio IA 0.8 to 365 ms under SOMAR 0.9. An older experiment had favored distributed execution for a larger batch, which makes it particularly important to publish both the wins and the losses.
 
 [Data](data) · [Reproduction scripts](../research) · [Historical notebook](../RESEARCH.pt-BR.md) · [Prior analysis](../ANALISE-EXPERIMENTOS.md) · [Extended trials](../RELATORIO-ENSAIOS-2026-12.md)

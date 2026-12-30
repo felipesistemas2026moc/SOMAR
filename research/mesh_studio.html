@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOMAR · Matrix Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f7;color:#162b40;font:15px 'Segoe UI',sans-serif}
+main{max-width:1280px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:310px 1fr}
+aside{background:#112638;color:#edf7ff;padding:32px 24px;display:flex;flex-direction:column;gap:17px}
+h1,h2,p{margin:0}b{font-weight:650}small,aside p{color:#b1c6d6;line-height:1.5}
+.brand{display:flex;align-items:center;gap:12px;letter-spacing:2px;font-size:23px;font-weight:bold;margin-bottom:24px}
+svg{width:40px}label,.kicker{font-weight:650;color:#668098;letter-spacing:1.2px;font-size:12px;text-transform:uppercase}
+label{color:#b1c6d6}select,button,textarea{font:inherit;border:none;border-radius:10px;padding:12px}
+select{font-size:14px;background:#203e54;color:white;width:100%;border:1px solid #416078}
+button{background:#137667;color:#fff;font-weight:600;cursor:pointer}
+button:disabled{opacity:.48;cursor:default}button:enabled:hover{filter:brightness(1.1)}
+#connect{background:#75ecd0;color:#123630}.subtle{background:#223f54}
+#quit{margin-top:auto;background:none;color:#b1c6d6}
+section{display:flex;flex-direction:column;gap:20px;padding:35px;height:100dvh;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:27px;letter-spacing:-.8px;margin-top:5px}#mode{font-weight:600;color:#12755c;background:#d6eee8;border-radius:24px;padding:7px 13px;font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.metrics div,article,form{background:white;border:1px solid #dbe5eb;border-radius:15px;padding:16px}
+.metrics b{display:block;font-size:20px;margin-top:6px}.metrics span{font-size:13px;color:#587088}
+article{flex-grow:1;overflow:auto;line-height:1.55;padding:22px;min-height:120px}
+article h2{font-size:20px;margin:5px 0 8px}article p{white-space:pre-wrap;overflow-wrap:anywhere}
+article b{color:#0f7060;font-size:13px;display:block;margin:8px 0}
+.msg{padding:10px 15px;margin-bottom:14px}.user{background:#edf4f8;border-radius:10px}
+form{display:flex;gap:10px;padding:10px}textarea{resize:vertical;min-width:0;flex:1;min-height:55px;max-height:160px}
+#status{min-height:22px;font-size:14px}#status.err{color:#a33329}
+@media(max-width:800px){main{display:block}aside{padding:14px;gap:9px}.brand{margin:0}section{padding:15px;gap:10px;height:90dvh}.metrics b{font-size:15px}.metrics div{padding:8px}h1{font-size:22px}}
+#plan:empty{display:none}.options{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.options select{width:auto;padding:6px;color:#173448;background:white;border:1px solid #bccbd5}.options label{text-transform:none;color:#496379;letter-spacing:0}#sensors{font-size:13px;line-height:1.4}
+.pending{font-style:italic;color:#0b675e;font-weight:600;margin:6px 0}#mode.wait{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{background:#ace7db}}@media(prefers-reduced-motion:reduce){#mode.wait{animation:none}}
+</style>
+<main>
+<aside>
+<div class="brand"><svg viewBox="0 0 40 38" aria-hidden="true"><path fill="#227684" d="M0 25L20 16 40 25 20 34Z"/><path fill="#38b99b" d="M0 18L20 9 40 18 20 27Z"/><path fill="#77f6d6" d="M0 11L20 2 40 11 20 20Z"/></svg>SOMAR</div>
+<label for="profile">Distribuição da rede</label>
+<select id="profile">
+<option value="7">Automático · Windows</option>
+<option value="4">Dois Windows · i5 coordena</option>
+<option value="5">Dois Windows · Server coordena</option>
+<option value="6">Trio · i5 coordena</option>
+<option value="8">Trio · Server coordena</option>
+<option value="3">Trio · Linux coordena</option>
+<option value="2">i5 + Linux · Linux coordena</option>
+</select>
+<p id="desc"></p><small id="plan"></small>
+<button id="connect">Conectar</button><button id="reset" class="subtle">Nova conversa</button>
+<small>Uso local • 15 min de inatividade<br>As mensagens ficam na memória. Evite dados sensíveis.</small>
+<button id="quit">Encerrar o Studio</button>
+</aside>
+<section>
+<header><div><div class="kicker">Matrix Studio · CPU distribuída</div><h1>Qwen2.5 32B <span class="kicker">IQ2_XXS</span></h1></div><span id="mode">Desconectado</span></header>
+<div class="metrics"><div><span>RAM livre no i5</span><b id="ram">—</b></div><div><span>Temperaturas</span><b id="sensors">—</b></div><div><span>Tokens reutilizados</span><b id="reuse">—</b></div></div>
+<article id="messages" aria-live="polite"><h2>Uma conversa, vários processadores</h2><p>Escolha um perfil e conecte a rede. A primeira preparação dos pesos pode levar alguns minutos.</p></article>
+<div id="status" role="status">Conectando ao painel local…</div>
+<form id="form"><textarea id="prompt" maxlength="4096" aria-label="Mensagem" placeholder="Digite uma pergunta curta" rows="2"></textarea><button id="send" disabled>Enviar</button></form>
+<div class="options">
+<label>Contexto <select id="context"><option>256</option><option>1024</option><option>2048</option></select></label>
+<label>Motor <select id="engine"><option value="auto">Adaptativo</option><option value="balance">Equilíbrio</option><option value="batch">Lote 32 (beta)</option><option value="window">Janela ativa</option><option value="base">Original</option></select></label>
+<label>Resposta máxima <select id="limit"><option>32</option><option>64</option><option selected>96</option><option>128</option><option>192</option><option>256</option><option>512</option><option>1024</option></select> tokens</label>
+</div>
+</section>
+</main>
+<script src="/ui.js"></script>
+</html>

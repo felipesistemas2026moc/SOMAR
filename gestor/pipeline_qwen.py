@@ -141,6 +141,8 @@ class Trecho:
             kv=2*n*dim.chaves*(dim.largura//dim.cabecas)*vagas*CTX*4
             linhas=1+(grafos-1)*bloco
             scratch=linhas*n*4*(4*dim.ffn+16*dim.largura+2*dim.cabecas*vagas*CTX)
+            # Each graph materializes a contiguous transpose of V for each layer.
+            scratch+=grafos*n*dim.chaves*(dim.largura//dim.cabecas)*vagas*CTX*4
             budget=((pesos_mib+128)<<20)+kv+scratch
             self.ctx=ctx=api(b,'ggml_init',P,Context)(Context(budget,None,False))
             if not ctx:
@@ -151,6 +153,7 @@ class Trecho:
             if flex:
                 # Separate scratch lifetime. The owner retains all weights and KV.
                 scratch=nt*(fim-primeiro)*4*(17*dim.ffn+24*dim.largura+2*dim.cabecas*vagas*CTX)
+                scratch+=(fim-primeiro)*dim.chaves*(dim.largura//dim.cabecas)*vagas*CTX*4
                 self.ctx=ctx=api(b,'ggml_init',P,Context)(Context((96<<20)+scratch,None,False))
                 if not ctx:
                     raise MemoryError('sem espaço para o grafo de projeções')

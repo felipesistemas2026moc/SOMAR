@@ -6,6 +6,14 @@
 
 [Download 0.9.0](https://github.com/felipesistemas2026moc/SOMAR/releases/tag/v0.9.0) · [Guia em português](gestor/LEIA-ME.md) · [Research and limitations](docs/RESEARCH.md) · [Benchmark data](docs/data) · [MIT](LICENSE)
 
+## SOMAR Matrix 1.3.0-rc1 · Two CPUs, one answer
+
+[Windows x64 pre-release](https://github.com/felipesistemas2026moc/SOMAR/releases/tag/v1.3.0-rc1) · [Setup and protocol](docs/MATRIX.md) · [Caderno completo em português](docs/SOMAR-MATRIX.pt-BR.md) · [Discuss a replication](https://github.com/felipesistemas2026moc/SOMAR/discussions)
+
+What happens if both PCs work on the same layer of a dense 32B model? On an i5-8400 and a Ryzen 5 3400G, Qwen2.5-32B IQ2_XXS generated **0.729 tokens/s** with consecutive layers, **1.027** with a fixed matrix split and **1.714** with **Equilíbrio**. These are short, warm, two-host runs. In a separate test, Equilíbrio took **53.91 s** to reach ten numbers against **51.43 s** for the fixed split. It generated 22 extra tokens. We want to understand where both speed and task completion improve.
+
+Use **Windows · Server → Equilíbrio → 1,024 tokens** to try the fastest decode profile in that comparison. The first setup still needs a Linux source for the exact weights and an authorized Windows Server. Matrix is a separate, unsigned research build. For a single PC, general GGUF use or the cross-platform manager, start with **Studio 0.9** below.
+
 **Join the experiment.** A single computer is enough to help. [Run a local baseline](CONTRIBUTING.md), share a reproducible result, translate the interface or help us understand a regression. Reports of slower configurations are especially useful.
 
 ## What changed in 0.9
@@ -14,9 +22,11 @@ On an i5-8400, moving from Trio IA 0.8 to SOMAR 0.9 raised median throughput fro
 
 ![Five measured throughput values across one and two hosts](docs/figures/benchmarks.svg)
 
-We tested two physical computers. The historical 14B and 32B results used quantized weights and different configurations. None of these measurements establishes scaling to 20 hosts, faster single-stream decoding, or an advantage for a particular operating system. See the [experimental protocol, full comparison and negative results](docs/RESEARCH.md).
+The 0.9 release experiments used two physical computers. The historical 14B and 32B results used quantized weights and different configurations. See the [experimental protocol, full comparison and negative results](docs/RESEARCH.md).
 
-## Run a first experiment
+In a separate [three-computer SOMAR Matrix study (Portuguese)](docs/SOMAR-MATRIX.pt-BR.md), three CPUs split individual operations within one response. Short runs showed faster generation than the Linux reference. Thermal pauses and differences in generated tokens on an open question still need investigation. The prototype runs separately from Studio 0.9.
+
+## Run a first experiment with Studio 0.9
 
 1. Download [SOMAR.exe](https://github.com/felipesistemas2026moc/SOMAR/releases/download/v0.9.0/SOMAR.exe) or [SOMAR-Linux-x64.tar.gz](https://github.com/felipesistemas2026moc/SOMAR/releases/download/v0.9.0/SOMAR-Linux-x64.tar.gz) with [SHA256SUMS](https://github.com/felipesistemas2026moc/SOMAR/releases/download/v0.9.0/SHA256SUMS). Verify the checksum. Binaries are unsigned.
 2. Run `SOMAR.exe` as a normal Windows user. On Linux, install the OpenMP runtime (`libgomp1` on Ubuntu 24.04), extract the archive, then run `./SOMAR` inside `SOMAR-Linux`. Keep the accompanying files together. Studio opens on loopback. The current interface is in Brazilian Portuguese.

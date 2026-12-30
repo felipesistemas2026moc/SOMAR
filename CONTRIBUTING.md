@@ -1,5 +1,7 @@
 # Replicating SOMAR
 
+For the **Matrix 1.3.0-rc1** comparison, use [the replication guide](docs/MATRIX.md) and share public-prompt results in [Discussions](https://github.com/felipesistemas2026moc/SOMAR/discussions). Include slower outcomes, changed answers and memory fallbacks. Remove private network details and credentials. The build below covers Studio 0.9.
+
 ## Build on Ubuntu 24.04 x86-64
 
 Install Go 1.23 or newer, Python 3.12, CMake, Ninja, g++, binutils and the POSIX MinGW-w64 cross compiler (`g++-mingw-w64-x86-64-posix`). Use the [upstream b13801 source archive](https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b13801). The build verifies the pinned SHA-256 before patching a temporary source tree. Set `WORK` to a new temporary directory containing that file as `source.tar.gz`. Run from the checkout root.
