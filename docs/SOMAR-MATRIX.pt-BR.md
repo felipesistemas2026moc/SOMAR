@@ -777,3 +777,79 @@ python -m research.wan_precision TRACE MODELOS MOTOR --layer 5 --short --reuse
 ```
 
 **Decisão.** Deixar a previsão e as rotinas OpenCL em laboratório. Priorizar a comparação da precisão mista com a implementação otimizada do próprio dispositivo em uma GPU dedicada, antes de propor uma mudança no renderizador. Não extrapolar os percentuais para os 224 quadros, para GPUs dedicadas ou para outros modelos.
+
+### Delta, esparsidade e previsão por grupos — 31 de dezembro de 2026
+
+**Pergunta.** Podemos calcular só parte de uma FFN do AniSora e manter tempo e erro aceitáveis? Nova coleta de uma tomada de teste, semente 7357, 64 × 64, 9 quadros internos, 8 exibidos a 16 fps, 8 etapas Euler, VAE completo. A referência no Ryzen 5 3400G levou 452,2 s, incluindo 397,22 s de amostragem. As oito imagens são distintas, mas a tomada apresenta manchas coloridas, sem utilidade visual. A geometria de 48 posições permite capturar todas elas nos blocos 0, 5, 19 e 39. O conteúdo e as dimensões diferem da coleta anterior. Não comparar diretamente o custo de geração.
+
+**Controles.** Reexecuções locais no i5-8400 com seis threads GGML e na Intel UHD 630 com OpenCL, separadamente. Cinco medições por configuração após aquecimento, alternando a ordem. Medianas em ms, erro relativo L2 percentual contra o controle do próprio dispositivo. O caminho misto da GPU usa GELU e segunda multiplicação próprias. A diferença do controle GPU para a captura CPU na segunda metade do bloco 5 foi de 1,109%. As entradas são sempre as do vídeo original, sem propagar resultados aproximados no gerador. Não houve nova renderização distribuída.
+
+**Concentração.** Cada uma das 54 parcelas usa 256 linhas da primeira projeção, seus vieses, GELU e as colunas correspondentes da segunda. No i5, a soma das 54 contribuições reproduziu a saída completa em todas as amostras. Ordenando a posteriori pela soma dos quadrados das mudanças de cada contribuição, os 27 grupos de maior mudança explicaram, na mediana, 66,56%, 54,52%, 53,33% e 55,06% da energia dessas mudanças nos blocos 0, 5, 19 e 39. Foram necessários de 43 a 48 grupos para 90%. Essa métrica soma energias individuais e ignora cancelamentos entre grupos. Não equivale ao erro da saída.
+
+**Reexecução dos quatro passos finais do bloco 5.** Seleção de 27 grupos pela variação das ativações após GELU nos quatro primeiros passos. Pesos já separados e histórico pronto. A previsão usa uma regressão regularizada da entrada atual sobre as quatro entradas anteriores do prefixo fixo. A seleção usa o prefixo capturado no Ryzen em ambos os dispositivos.
+
+| Método | i5 em ms | Erro i5 | UHD 630 em ms | Erro GPU |
+|---|---:|---:|---:|---:|
+| Integral | 141,16 | 0% | 379,26 | 0% |
+| Duas metades calculadas e somadas | 151,16 | 0,00001% | 394,70 | 0,00021% |
+| Esparso, omitir a metade menos variável | 72,66 | 59,82% | 197,78 | 59,82% |
+| Delta, manter a parte lenta na última referência | 73,61 | 45,02% | 197,74 | 45,01% |
+| Prever a metade lenta e recalcular a outra | 81,29 | 36,73% | 200,56 | 36,69% |
+| Prever tudo com a entrada atual | 8,59 | 59,06% | 8,14 | 59,00% |
+
+Na coluna GPU, a previsão é feita no host. Prever tudo dispensa a GPU. A busca espacial por similaridade dentro de cada instante latente elevou o custo do i5 a 30,78 ms com 59,05% de erro. Calcular 14 ou 41 grupos e prever o restante deu 47,67% ou 23,86% de erro. A seleção individual dos neurônios na GPU, antes de formar blocos contíguos, baixou o erro de 36,69% para 23,42% com 202,82 ms. Reordenar os pesos e preparar o histórico custou cerca de 1,96 s extras. Recalcular todos os neurônios permutados teve 0,00020% de diferença para o controle. No bloco 0 o erro com previsão individual foi 10,24%.
+
+**Oito passos incluindo atualizações.** Com uma divisão fixa em duas metades, recalculamos tudo nos índices 0, 1, 3, 5 e 7. Nos índices 2, 4 e 6, calculamos uma metade e estimamos a outra. O i5 passou de 457,75 para 417,28 ms no bloco 5, com erro de 12,41%. Debitar os 32,06 ms de preparação adicional dos pesos contra o modelo já residente reduziu a economia de 8,84% para 1,84%. A UHD passou de 756,25 para 647,19 ms com 12,39% de erro, mas preparar as duas partições a partir dos pesos compactados levou 997,17 ms adicionais. Esse débito representa o custo de mudar de um formato residente ao outro, sem contar carregamento inicial comum.
+
+**Decisão pelo resíduo da entrada.** O teste adaptativo exige pelo menos duas observações integrais, impede previsões consecutivas, recalcula o último passo e recorre ao cálculo integral quando o erro ao reconstruir a entrada supera o limite. A 10%, só o bloco 0 aceitou previsões, nos índices 3 e 5. No i5 caiu de 297,60 para 237,69 ms com erro global de 3,27% e máximo por linha de 12,57%. Na UHD, de 808,42 para 623,01 ms com erro global de 3,19%. Houve variação relevante, inclusive nas medições de controle. No i5, somando as medianas dos quatro blocos, o tempo caiu de 1.383,26 para 1.338,25 ms. A mudança nas somas por rodada variou de 4,05% de piora a 10,81% de economia. A 5% nenhuma previsão foi aceita e o tempo aumentou 4,85%. A 15% a economia aparente foi 5,47%. Amostra exploratória da mesma tomada, sem ganho geral comprovado.
+
+**Outros ensaios.** Treinando uma rede pequena no prefixo de cinco passos e posições pares, a previsão recursiva da FFN em posições ímpares do bloco 0 errou 7,45%, 21,32% e 44,49% ao antecipar um, dois e três passos. No bloco 5 os erros foram 30,07%, 52,10% e 68,20%. Isso mede a previsão local, sem executar um solucionador paralelo de difusão. Em outro ensaio, com entradas sintéticas de uma cabeça de atenção, 720 consultas, 2.160 chaves e dimensão 128, o softmax incremental em três partes passou de 14,32 para 13,44 ms na CPU local em sete medições. Cada matriz de escores ocupou 2,07 MB contra 6,22 MB e o erro relativo ficou abaixo de 0,00004%. Não houve tráfego em anel entre máquinas.
+
+**Precisão adaptativa.** Em experimento separado, apenas a primeira projeção em OpenCL. Soma das medianas dos quatro blocos, oito passos por bloco. FP32 2.100,00 ms, FP16 com soma FP32 1.520,42 ms (27,60% de economia), FP16 inclusive na soma 1.065,75 ms (49,25%). Erro máximo entre os quatro erros globais de 0,02004% e 0,891%, respectivamente. Medir os três modos no passo inicial de cada bloco e escolher o mais rápido com erro de até 0,05% resultou em 20 escolhas de precisão mista em 20 rodadas. Com calibração o total foi 1.913,48 ms (8,88% de economia). O experimento exclui a carga e a preparação única de pesos. Nenhum desses tempos é de renderização.
+
+**Reprodução.** Usar o procedimento de [captura](VIDEO.md) com 64 × 64, nove quadros, oito passos, apenas guia inicial e limiar 48. Para as reexecuções, fixar uma thread BLAS e repetir os comandos por bloco quando aplicável. As entradas de exemplo não reproduzem necessariamente os erros desta tomada.
+
+```text
+python -m research.wan_delta TRACE MODELOS MOTOR --layer 5 --diagnose
+python -m research.wan_delta TRACE MODELOS MOTOR --counts 27 --trajectory
+python -m research.wan_delta TRACE MODELOS MOTOR --counts 27 --gpu --neurons
+python -m research.wan_delta TRACE MODELOS MOTOR --layer 0 --gated
+python -m research.wan_forecast TRACE --rollout
+python -m research.wan_online_attention
+python -m research.wan_precision TRACE MODELOS MOTOR --layer 5 --short --calibrate-percent 0.05
+```
+
+**Decisão.** Preservar o cálculo integral como padrão. Manter a precisão mista como referência do laboratório de GPU. A velocidade de uma parcela preparada isoladamente não justifica ativar reutilização aproximada. Antes de adotá-la é preciso validar em tomadas independentes e medir propagação dos erros, custo total e qualidade visual.
+
+### Pesos residentes e correção de baixo posto — 31 de dezembro de 2026
+
+**Nova referência.** Repetimos a cena do peixe com a mesma imagem inicial e semente 7357, agora em 128 × 96 e oito etapas Euler, sem guia final. O Ryzen 5 3400G executou o AniSora integralmente em 585,6 s, com 510,79 s de amostragem, 20,46 s de decodificação e 320 FFNs fundidas. O arquivo tem oito quadros distintos a 16 fps, após omitir a imagem condicionante. O peixe ficou irreconhecível entre manchas e faixas coloridas. A degradação já existe no controle. Essa referência permite extrair entradas reais, mas não avaliar equivalência visual. Não distribuímos a geração nem medimos GPU dedicada.
+
+**Onde vale evitar cópias.** Na UHD 630, com a FFN do bloco 5 já residente, selecionamos os mesmos 27 grupos de 256 neurônios pela variação após GELU nos primeiros quatro passos. Uma chamada processa 48 das 144 posições, nas duas projeções da parcela selecionada. Cada rodada prepara essa parcela uma vez e executa oito chamadas. As oito incluem a repetição do prefixo para validar a disposição dos pesos. A terceira série, com a integração concluída, deu os seguintes tempos em ms.
+
+| Organização | Preparo | Oito chamadas | Total da rodada | Economia no total |
+|---|---:|---:|---:|---:|
+| Descompactar e copiar novamente pelo i5 | 473,60 | 386,39 | 859,85 | — |
+| Reorganizar os dados na própria GPU | 30,74 | 391,25 | 420,91 | 51,05% |
+| Ler diretamente por índice de grupo | 0,22 | 406,33 | 406,55 | 52,72% |
+
+Cinco rodadas aquecidas em ordem alternada. A mediana dos totais pareados pode diferir da soma das medianas. As duas primeiras séries economizaram 53,85% e 53,46% com índices. As três rotinas retornaram os mesmos 1.966.080 valores por rodada. No teste separado de 6.912 neurônios individuais, reorganizar os pesos na GPU reduziu o total de 937,83 para 410,66 ms, com 56,21% de economia e todas as saídas iguais à preparação original. [Rodadas individuais](data/anisora-layout.csv).
+
+**Limites do ganho.** A leitura indireta encareceu as multiplicações. A vantagem vem da preparação e diminui com o número de usos da mesma partição. No primeiro uso da terceira série, os preparos consumiram respectivamente 1.104, 1.137 e 537 ms na ordem de execução pelo host, índices e reorganização na GPU, incluindo efeitos de compilação e aquecimento compartilhado. As medições partem de pesos já residentes e excluem a carga do modelo. Uma GPU com pouca memória pode não comportar mais uma cópia da parcela.
+
+**Controle contra a FFN integral.** Com núcleos OpenCL aquecidos, oito chamadas completas levaram 761,34 ms. Calcular e somar as duas metades fixas na mesma GPU levou 815,26 ms mais 1,90 ms de preparo por índices, com diferença L2 de 0,00018%. Prever uma metade nos passos 2, 4 e 6 e recalcular ambas nos demais levou 681,38 ms mais 1,90 ms. A economia líquida foi 10,25%, com erro global de 13,46% e máximo por posição de 59,15%. Na série independente com reorganização na GPU, a previsão economizou 6,30% contando preparo, com o mesmo erro. As entradas vieram sempre do controle. Não propagamos os erros pelo gerador.
+
+**Nova representação.** A partir de quatro passos, selecionamos metade dos neurônios. Calculamos a parte escolhida e subtraímos sua contribuição da saída integral para recuperar o histórico da parte restante. Para prever o restante, comparamos uma regressão por posição com uma correção linear compartilhada, ancorada no último passo do prefixo. As diferenças de entrada formam uma matriz de 144 linhas (três diferenças por posição). Uma regressão regularizada produz dois fatores de posto máximo 144 para transformar a diferença de entrada em correção de saída. O termo adicional aproxima a saída dos neurônios omitidos. A não linearidade GELU continua na parte calculada.
+
+| Bloco | Variação concentrada no prefixo | Variação nos passos seguintes | Erro por posição¹ | Erro com correção de baixo posto¹ |
+|---|---:|---:|---:|---:|
+| 0 | 97,14% | 86,46% | 10,08% | 9,95% |
+| 5 | 89,69% | 81,27% | 19,11% | 18,47% |
+| 19 | 77,35% | 69,00% | 33,56% | 34,14% |
+| 39 | 89,81% | 72,16% | 15,48% | 15,48% |
+
+¹ Ambos são erros relativos L2 globais da saída nos quatro passos finais frente ao controle integral da GPU. A primeira estimativa ajusta os coeficientes por posição. A concentração mede a soma dos quadrados das mudanças individuais após GELU. A avaliação inclui a transição do passo 3 para o 4. Não equivale à precisão da saída.
+
+Também ranqueamos por variação ponderada pela norma quadrática das colunas da segunda projeção e por resíduo de previsão ao omitir um passo de calibração de cada vez. No bloco 5, a ponderação com correção reduziu o erro a 18,23%, mas custou 608,23 ms com preparo contra 369,36 ms integrais. A seleção por grupos no i5 com seis threads atingiu 29,23% de erro e 204,31 ms contra 138,16 ms integrais na regressão por posição sem ponderação. O controle GPU divergiu 1,037% da captura CPU no bloco 5. As granularidades e as operações aritméticas diferem.
+
+**Decisão.** Nas 24 variantes aproximadas dessa nova representação, o tempo contando seleção, organização, histórico e ajuste superou o respectivo controle. O laboratório OpenCL passa a reorganizar parcelas na GPU por padrão, com `--indexed` para grupos sem cópia dos pesos e `--host-pack` para o controle antigo. O renderizador continua integral. Manter a previsão experimental até demonstrar melhoria de tempo e qualidade em uma sequência independente. [Dados e erros por variante](data/anisora-representation.csv) e [instruções para reprodução](VIDEO.md#reproduce-the-new-experiments).

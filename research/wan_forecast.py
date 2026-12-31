@@ -239,6 +239,29 @@ def summarize(results):
     return stats
 
 
+def rollout(series):
+    """Forecast future FFN rows with no teacher forcing after the fifth step.
+
+    This only predicts past a layer boundary. It does not run or correct the
+    denoiser, so it measures forecast error, never a sampling speedup.
+    """
+    if len(series)<=TRAIN_STEPS or series.shape[1]<2 or not np.isfinite(series).all():
+        raise ValueError('Need finite held-out rows and steps')
+    fit=fit_temporal(series[:TRAIN_STEPS])
+    result={}
+    for name,weights in {**COEFFICIENTS,'kalman':kalman_weights(),
+                         'trained_linear':fit[0],'neural':None}.items():
+        history=series[TRAIN_STEPS-HISTORY:TRAIN_STEPS,1::2].copy()
+        errors=[]
+        for i in range(TRAIN_STEPS,len(series)):
+            estimate=mlp(history,fit[1]) if weights is None else combine(history,weights)
+            history=np.concatenate((history[1:],estimate[None]))
+            actual=series[i,1::2]
+            errors.append(float(np.linalg.norm(actual-estimate)/max(1.e-15,np.linalg.norm(actual))))
+        result[name]=errors
+    return result
+
+
 def evaluate(root,steps=8):
     if steps<=TRAIN_STEPS:
         raise ValueError('Need at least one held-out step')
@@ -265,8 +288,12 @@ if __name__=='__main__':
     parser.add_argument('trace',type=Path)
     parser.add_argument('--steps',type=int,default=8)
     parser.add_argument('--per-layer',action='store_true')
+    parser.add_argument('--rollout',action='store_true',help='Recursive FFN forecast errors, one value per future step')
     opts=parser.parse_args()
-    report=evaluate(opts.trace,opts.steps)
-    if not opts.per_layer:
-        report.pop('layers')
+    if opts.rollout:
+        report={layer:rollout(read_trace(opts.trace,layer,opts.steps)[2]) for layer in LAYERS}
+    else:
+        report=evaluate(opts.trace,opts.steps)
+        if not opts.per_layer:
+            report.pop('layers')
     print(json.dumps(report,indent=2,allow_nan=False))

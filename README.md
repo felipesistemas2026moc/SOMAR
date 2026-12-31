@@ -8,6 +8,8 @@
 
 ## Video lab · When is a lower precision worth it?
 
+**New experiment · [Can we avoid moving the same weights twice?](docs/VIDEO.md#resident-weights-and-a-low-rank-correction)** On an Intel UHD 630, addressing resident weights by group took **407 ms vs 860 ms** to prepare and replay the same half of one FFN eight times. All 1,966,080 output values matched. Computing both halves on this GPU took longer than one full evaluation. Predicting the missing part introduced substantial error. [Layout trials](docs/data/anisora-layout.csv) · [Prediction trials](docs/data/anisora-representation.csv)
+
 We replayed eight steps from an AniSora shot on an Intel UHD 630. Across four sampled feed-forward projections, using 16-bit operands with 32-bit accumulation cut the sum of median times by **26.3%**. Accumulating in 16 bits saved **48.0%** and increased numerical error. On block 5, the i5 running quantized GGML still finished the same workload faster. These are isolated operations. The full video ran on a CPU, and dedicated GPU results are open.
 
 [Measurements and reproduction guide](docs/VIDEO.md) · [Medians by block](docs/data/anisora-precision.csv) · [Caderno em português](docs/SOMAR-MATRIX.pt-BR.md#anisora-previsão-temporal-e-gpu-integrada--31-de-dezembro-de-2026)

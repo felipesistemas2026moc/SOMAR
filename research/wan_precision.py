@@ -36,18 +36,38 @@ typedef float4 accum;
 #endif
 
 __kernel void gemm(__global const activation *x, __global const weight *w,
-                   __global float4 *result){
+                   __global float4 *result
+#ifdef INDEXED
+                   , __global const int *groups
+#endif
+                   ){
     const int c=get_global_id(0), t=get_global_id(1);
     const int pitch=get_global_size(0);
+#if INDEXED == 1
+    // A 256-channel group occupies four consecutive output tiles.
+    const int tile=get_group_id(0);
+    const int offset=(groups[tile/4]*4+tile%4)*WIDTH*16+get_local_id(0);
+#elif INDEXED == 2
+    const int offset=get_group_id(0)*FULL_WIDTH*16+get_local_id(0);
+#else
     const int offset=get_group_id(0)*WIDTH*16+get_local_id(0);
+#endif
     float4 out[8];
     for(int j=0;j<8;++j) out[j]=0.f;
     for(int base=0;base<WIDTH;base+=TILE){
         accum block[8];
         for(int j=0;j<8;++j) block[j]=(accum)0;
+#if INDEXED == 2
+        for(int start=base;start<base+TILE;start+=256){
+            int shift=groups[start/256]*256-start;
+            #pragma unroll 4
+            for(int i=start;i<start+256;++i){
+                weight b=w[offset+(i+shift)*16];
+#else
         #pragma unroll 4
         for(int i=base;i<base+TILE;++i){
             weight b=w[offset+i*16];
+#endif
             activation a=x[t*WIDTH+i];
             #pragma unroll
             for(int j=0;j<8;++j){
@@ -58,6 +78,9 @@ __kernel void gemm(__global const activation *x, __global const weight *w,
 #endif
             }
         }
+#if INDEXED == 2
+        }
+#endif
         for(int j=0;j<8;++j) out[j]+=convert_float4(block[j]);
     }
     for(int j=0;j<8;++j) result[(t*8+j)*pitch+c]=out[j];
@@ -65,7 +88,16 @@ __kernel void gemm(__global const activation *x, __global const weight *w,
 """
 
 
-def run(trace, models, engine, rounds, gpu_index, layer=5, short=False, reuse=False):
+def select_mode(pilot,tolerance):
+    """Pick the fastest finite pilot below a relative L2 budget expressed in percent."""
+    if not 0<=tolerance<100 or (0,K) not in pilot:
+        raise ValueError('Need FP32 control and a finite error budget below 100%')
+    return min((key for key,(_,err) in pilot.items() if err<=tolerance),
+               key=lambda key:pilot[key][0])
+
+
+def run(trace, models, engine, rounds, gpu_index, layer=5, short=False, reuse=False,
+        calibrate_percent=None):
     import pyopencl as cl
     devices = [d for p in cl.get_platforms() for d in p.get_devices(cl.device_type.GPU)]
     dev = devices[gpu_index]
@@ -101,16 +133,46 @@ def run(trace, models, engine, rounds, gpu_index, layer=5, short=False, reuse=Fa
     times = {key:[] for key in options}
     errors = {}
     reference = None
+
+    def multiply(key,rows,result):
+        mode=key[0]
+        a=np.ascontiguousarray(rows.reshape(6,8,K).transpose(0,2,1),
+                               dtype=np.float16 if mode>1 else np.float32)
+        cl.enqueue_copy(queue,inp,a,is_blocking=False)
+        functions[key](queue,(M//4,6),(16,6),inp,weights[int(mode>0)],dest)
+        cl.enqueue_copy(queue,result,dest,is_blocking=True)
+
+    adaptive=[]
     for trial in range(rounds+1):
-        for key in (options if trial%2 == 0 else reversed(options)):
+        methods=options if calibrate_percent is None else options+[None]
+        for key in (methods if trial%2 == 0 else reversed(methods)):
+            if key is None:
+                start=perf_counter()
+                pilot={}
+                tmp=np.empty_like(out[0])
+                for candidate in options:
+                    dest_row=out[0] if candidate[0]==0 else tmp
+                    tick=perf_counter()
+                    multiply(candidate,x[0],dest_row)
+                    measurement=perf_counter()-tick
+                    err=100.*np.linalg.norm(dest_row-out[0])/max(1.e-20,np.linalg.norm(out[0]))
+                    pilot[candidate]=(measurement,err)
+                choice=select_mode(pilot,calibrate_percent)
+                setup=perf_counter()-start
+                for i in range(1,len(x)):
+                    multiply(choice,x[i],out[i])
+                elapsed=1000*(perf_counter()-start)
+                if not np.isfinite(out).all():
+                    raise ArithmeticError('Invalid adaptive output')
+                if trial:
+                    err=float(100*np.linalg.norm(out[1:]-reference[1:])/np.linalg.norm(reference[1:]))
+                    adaptive.append(dict(mode=choice[0],tile=choice[1],ms=round(elapsed,3),
+                                         pilot_ms=round(setup*1000,3),heldout_l2_pct=err))
+                continue
             mode,tile = key
             start = perf_counter()
             for i,rows in enumerate(x):
-                a = np.ascontiguousarray(rows.reshape(6,8,K).transpose(0,2,1),
-                                         dtype=np.float16 if mode>1 else np.float32)
-                cl.enqueue_copy(queue,inp,a,is_blocking=False)
-                functions[key](queue,(M//4,6),(16,6),inp,weights[int(mode>0)],dest)
-                cl.enqueue_copy(queue,out[i],dest,is_blocking=True)
+                multiply(key,rows,out[i])
             elapsed = 1000*(perf_counter()-start)
             if not np.isfinite(out).all():
                 raise ArithmeticError(f'Overflow in {key}')
@@ -128,6 +190,8 @@ def run(trace, models, engine, rounds, gpu_index, layer=5, short=False, reuse=Fa
     for key,timing in times.items():
         print(json.dumps(dict(mode=key[0],tile=key[1],median_ms=round(float(np.median(timing)),3),
                               trials_ms=[round(t,2) for t in timing],**errors[key])),flush=True)
+    if adaptive:
+        print(json.dumps(dict(adaptive=adaptive,median_ms=float(np.median([v['ms'] for v in adaptive])))),flush=True)
     if not reuse:
         return
 
@@ -177,7 +241,9 @@ if __name__ == '__main__':
     parser.add_argument('--layer',type=int,choices=tuple(WEIGHTS),default=5)
     parser.add_argument('--short',action='store_true',help='FP32, mixed and FP16 only')
     parser.add_argument('--reuse',action='store_true',help='Also measure FP16 with pilot reuse')
+    parser.add_argument('--calibrate-percent',type=float,help='Select precision using step zero only')
     args = parser.parse_args()
     if args.rounds<1 or args.gpu_index<0:
         parser.error('Check rounds and device index')
-    run(args.trace,args.models,args.engine,args.rounds,args.gpu_index,args.layer,args.short,args.reuse)
+    run(args.trace,args.models,args.engine,args.rounds,args.gpu_index,args.layer,args.short,args.reuse,
+        args.calibrate_percent)
