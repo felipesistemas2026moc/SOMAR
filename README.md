@@ -6,9 +6,17 @@
 
 [Download 0.9.0](https://github.com/felipesistemas2026moc/SOMAR/releases/tag/v0.9.0) · [Guia em português](gestor/LEIA-ME.md) · [Research and limitations](docs/RESEARCH.md) · [Benchmark data](docs/data) · [MIT](LICENSE)
 
+## Research paused · Dedicated GPU experiments welcome
+
+Felipe Sistemas has paused active development. The code, measurements and discussions remain public for anyone who wants to continue. **We had no dedicated GPU available for these tests.** Our GPU measurements came from an integrated Intel UHD 630. The full AniSora reference ran on a CPU.
+
+**The question we would pursue first** is whether keeping separate parts of a model in GPU memory can shorten a complete response when the model exceeds one card's VRAM. We saw a large saving from avoiding repeated weight preparation on the integrated GPU. We also saw [three CPUs finish one shared calculation 2.49× faster](docs/VIDEO.md#where-distribution-helped), including communication. These are separate experiments. Whether a second card saves more time than it costs in transfers and synchronization is still open.
+
+**One card is enough to contribute.** [Start with the dedicated GPU test plan](CONTRIBUTING.md#dedicated-gpu-test-plan) or [read the closing notes in Portuguese](docs/SOMAR-MATRIX.pt-BR.md#pausa-da-pesquisa-e-testes-em-gpus-dedicadas). Share results in [video experiments](https://github.com/felipesistemas2026moc/SOMAR/discussions/2) or [language model experiments](https://github.com/felipesistemas2026moc/SOMAR/discussions/1). Reports of slowdowns and failed replications are welcome.
+
 ## Video lab · When is a lower precision worth it?
 
-**New experiment · [Can we avoid moving the same weights twice?](docs/VIDEO.md#resident-weights-and-a-low-rank-correction)** On an Intel UHD 630, addressing resident weights by group took **407 ms vs 860 ms** to prepare and replay the same half of one FFN eight times. All 1,966,080 output values matched. Computing both halves on this GPU took longer than one full evaluation. Predicting the missing part introduced substantial error. [Layout trials](docs/data/anisora-layout.csv) · [Prediction trials](docs/data/anisora-representation.csv)
+**[Can we avoid moving the same weights twice?](docs/VIDEO.md#resident-weights-and-a-low-rank-correction)** On an Intel UHD 630, addressing resident weights by group took **407 ms vs 860 ms** to prepare and replay the same half of one feed-forward network (FFN) eight times. All 1,966,080 output values matched. Computing both halves on this GPU took longer than one full evaluation. Predicting the missing part introduced substantial error. [Layout trials](docs/data/anisora-layout.csv) · [Prediction trials](docs/data/anisora-representation.csv)
 
 We replayed eight steps from an AniSora shot on an Intel UHD 630. Across four sampled feed-forward projections, using 16-bit operands with 32-bit accumulation cut the sum of median times by **26.3%**. Accumulating in 16 bits saved **48.0%** and increased numerical error. On block 5, the i5 running quantized GGML still finished the same workload faster. These are isolated operations. The full video ran on a CPU, and dedicated GPU results are open.
 
@@ -24,7 +32,7 @@ What happens if both PCs work on the same layer of a dense 32B model? On an i5-8
 
 Use **Windows · Server → Equilíbrio → 1,024 tokens** to try the fastest decode profile in that comparison. The first setup still needs a Linux source for the exact weights and an authorized Windows Server. Matrix is a separate, unsigned research build. For a single PC, general GGUF use or the cross-platform manager, start with **Studio 0.9** below.
 
-**Could two GPUs beat one when a model spills out of VRAM?** We measured an 11.1% reduction in one integrated GPU operation using shared buffers. Six CPU threads were still faster on that operation. We are looking for dedicated GPU experiments that measure a complete answer, including copies and network waits. [GPU results and proposed tests](docs/MATRIX.md#could-dedicated-gpus-change-the-result) · [Join the discussion](https://github.com/felipesistemas2026moc/SOMAR/discussions/1)
+**Matrix GPU evidence.** Shared buffers reduced the time of one integrated GPU operation by 11.1%. Six CPU threads were still faster on that operation. The Matrix chat split runs on CPUs. [GPU results and proposed tests](docs/MATRIX.md#could-dedicated-gpus-change-the-result)
 
 **Join the experiment.** A single computer is enough to help. [Run a local baseline](CONTRIBUTING.md), share a reproducible result, translate the interface or help us understand a regression. Reports of slower configurations are especially useful.
 

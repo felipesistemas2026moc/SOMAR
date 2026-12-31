@@ -2,6 +2,28 @@
 
 **[Versão 1.3.0-rc1](https://github.com/felipesistemas2026moc/SOMAR/releases/tag/v1.3.0-rc1) · [Configuração e protocolo](MATRIX.md) · [Resultados da dupla](#comparação-de-tarefas)**
 
+## Pausa da pesquisa e testes em GPUs dedicadas
+
+Em 31 de dezembro de 2026, a Felipe Sistemas decidiu pausar o desenvolvimento ativo do SOMAR e deixar o código, os resultados e as discussões abertos à comunidade. Agradecemos a quem decidir reproduzir os ensaios, inclusive quando encontrar resultados piores.
+
+**Por que não testamos placas dedicadas?** Não tínhamos uma placa de vídeo dedicada disponível para os ensaios. As medições de GPU deste laboratório foram feitas na Intel UHD 630 integrada, que compartilha a RAM do computador. O Ryzen 5 3400G executou a geração integral de referência do AniSora pela CPU. Ficaram sem medição o custo de manter os pesos na memória própria de uma placa e o tempo de transferi-los entre GPUs.
+
+**Por que consideramos essa pesquisa promissora?** O caso mais interessante é o de um modelo que excede a memória de uma placa, mas cabe em duas. Se cada GPU mantiver sua parte dos pesos e ambas colaborarem na mesma resposta, talvez seja possível evitar transferências repetidas entre a RAM e as placas. A vantagem depende de quanto tempo se economiza frente ao custo de trocar resultados intermediários e esperar pela outra GPU.
+
+Três observações orientam essa hipótese.
+
+- **Movimentação dos pesos.** Na UHD 630, o tempo para preparar e executar oito vezes a mesma metade de uma rede de alimentação direta (FFN) caiu de 859,85 para 406,55 ms com índices. Os 1.966.080 valores de saída coincidiram. A preparação explicou a economia. As multiplicações isoladas ficaram mais lentas. Calcular as duas metades separadamente na mesma GPU também levou mais tempo que a operação integral.
+- **Precisão mista.** Nos quatro blocos estudados, usar entradas e pesos em FP16 com soma em FP32 reduziu em 26,3% a soma dos tempos medianos da primeira projeção. O erro relativo L2 ficou abaixo de 0,02% por bloco. Ainda falta comparar com uma biblioteca otimizada para a placa escolhida e avaliar a qualidade do vídeo completo.
+- **Cooperação entre máquinas.** Três CPUs dividiram posições distintas de uma única FFN e concluíram a operação em 1,85 s, ante 4,62 s em uma CPU, incluindo a comunicação e preservando a saída byte a byte. A atenção e outras etapas continuaram no coordenador. O ganho de 2,49 vezes se restringe a essa operação.
+
+Esses resultados vêm de ensaios diferentes. Somar os percentuais ou usá-los para prever a velocidade de uma GPU dedicada produziria uma estimativa sem base experimental. A meta de gerar 14 segundos com 224 quadros originais em 30 minutos permanece aberta.
+
+**Para quem quiser continuar.** Com uma placa, compare a reorganização dos pesos com a melhor implementação local disponível. Com duas, compare o tempo de uma resposta inteira usando uma placa com apoio da CPU e usando as duas com partes distintas do mesmo modelo. Mantenha entradas e qualidade fixas e divulgue também os casos em que a segunda placa atrapalha. O chat Matrix ainda divide os cálculos entre CPUs. Os testes OpenCL de vídeo estão disponíveis no código-fonte.
+
+[Roteiro de reprodução](../CONTRIBUTING.md#dedicated-gpu-test-plan) · [Discussão sobre vídeo](https://github.com/felipesistemas2026moc/SOMAR/discussions/2) · [Discussão sobre modelos de linguagem](https://github.com/felipesistemas2026moc/SOMAR/discussions/1)
+
+## Como reproduzir a configuração de CPU
+
 Para reproduzir a maior velocidade de geração da última comparação, selecione **Windows · Server**, **Equilíbrio** e **1.024 tokens**. O primeiro preparo ainda usa o Linux como origem do modelo. Depois que os pesos ficam nos dois Windows, somente eles calculam a resposta nesse perfil. O padrão continua sendo **Adaptativo**. Equilíbrio pode mudar os tokens escolhidos. Na tarefa de listar dez números, a divisão fixa terminou primeiro. As seções a seguir preservam a evolução dos experimentos, inclusive os resultados negativos.
 
 ## Primeiro estudo em três computadores

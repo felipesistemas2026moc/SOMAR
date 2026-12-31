@@ -1,5 +1,33 @@
 # Replicating SOMAR
 
+## Dedicated GPU test plan
+
+Development at Felipe Sistemas is paused. You can publish a replication in Discussions or continue the work in a fork. Please identify the SOMAR commit, any changes you made and any other runtime you used. The [last experimental code](https://github.com/felipesistemas2026moc/SOMAR/commit/d5a8cc3a19fcb8941d2fc447874f6e6444622a0c) includes the OpenCL video experiments. The Matrix chat split runs on CPUs. A dedicated GPU version of that split would require a new backend or a port.
+
+### If you have one card
+
+Start with [the video lab setup](docs/VIDEO.md#run-a-local-replication) and [the 128 × 96 capture instructions](docs/VIDEO.md#reproduce-the-new-experiments). The current replay requires OpenCL with `cl_khr_fp16` and a compatible host CPU. With the private capture ready, run this control from the repository root.
+
+```powershell
+python -m research.wan_representation $trace $models $engine --gpu --layer 5 --packing-only --groups --rounds 5
+```
+
+This compares host repacking, gathering on the GPU and direct indexing for the same subset. It checks all outputs. Separate the first call, preparation and eight products. Next compare the full operation with your fastest tuned library using the same shapes, precision and inputs. A key question is how often the subset must change before indexing pays off. If your implementation keeps a fixed subset resident, include that baseline.
+
+### If you have two cards
+
+Compare one GPU with CPU offload against two GPUs holding distinct weights of **one model serving one request**. Try both a model that fits one card and a model that exceeds its VRAM but fits the pair. Keep the model, quantization, context, prompt and output budget fixed within each comparison. Start on one host before introducing a network. See the [Matrix measurements and proposed split](docs/MATRIX.md#could-dedicated-gpus-change-the-result).
+
+### What to report
+
+- GPU model and count, VRAM per card, driver, CPU, interconnect, software versions and workload.
+- First run, at least five alternating warm trials, median, peak VRAM, host copies, synchronization and network waits.
+- Full task time and output agreement. For text, include time to first token, decode rate and token differences. For video, hold seed, resolution, original frame count, sampler steps and decoder fixed. Check motion and artifacts alongside numerical error.
+
+Post sanitized measurements in the [video thread](https://github.com/felipesistemas2026moc/SOMAR/discussions/2) or the [language model thread](https://github.com/felipesistemas2026moc/SOMAR/discussions/1). State whether you timed an isolated operation or a complete generation. Keep model files, raw activations, private inputs, credentials and machine addresses out of reports.
+
+## Studio and Matrix
+
 For the **Matrix 1.3.0-rc1** comparison, use [the replication guide](docs/MATRIX.md) and share public-prompt results in [Discussions](https://github.com/felipesistemas2026moc/SOMAR/discussions). Include slower outcomes, changed answers and memory fallbacks. Remove private network details and credentials. The build below covers Studio 0.9.
 
 ## Build on Ubuntu 24.04 x86-64
