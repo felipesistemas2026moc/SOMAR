@@ -6,6 +6,14 @@
 
 [Download 0.9.0](https://github.com/felipesistemas2026moc/SOMAR/releases/tag/v0.9.0) · [Guia em português](gestor/LEIA-ME.md) · [Research and limitations](docs/RESEARCH.md) · [Benchmark data](docs/data) · [MIT](LICENSE)
 
+## Video lab · When is a lower precision worth it?
+
+We replayed eight steps from an AniSora shot on an Intel UHD 630. Across four sampled feed-forward projections, using 16-bit operands with 32-bit accumulation cut the sum of median times by **26.3%**. Accumulating in 16 bits saved **48.0%** and increased numerical error. On block 5, the i5 running quantized GGML still finished the same workload faster. These are isolated operations. The full video ran on a CPU, and dedicated GPU results are open.
+
+[Measurements and reproduction guide](docs/VIDEO.md) · [Medians by block](docs/data/anisora-precision.csv) · [Caderno em português](docs/SOMAR-MATRIX.pt-BR.md#anisora-previsão-temporal-e-gpu-integrada--31-de-dezembro-de-2026)
+
+The video lab is available from source. The downloads below have their own version numbers and do not include these experiments.
+
 ## SOMAR Matrix 1.3.0-rc1 · Two CPUs, one answer
 
 [Windows x64 pre-release](https://github.com/felipesistemas2026moc/SOMAR/releases/tag/v1.3.0-rc1) · [Setup and protocol](docs/MATRIX.md) · [Caderno completo em português](docs/SOMAR-MATRIX.pt-BR.md) · [Discuss a replication](https://github.com/felipesistemas2026moc/SOMAR/discussions)

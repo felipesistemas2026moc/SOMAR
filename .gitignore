@@ -24,6 +24,13 @@ __pycache__/
 /dist/
 /Modelos/
 /Laboratorio/
+# Private video experiments, activations and job-specific inputs
+/wan-private/
+**/s??-b??.bin
+**/s??-b??.q8
+*.rgb
+*.mp4
+*.q8
 *.local.json
 Thumbs.db
 .DS_Store

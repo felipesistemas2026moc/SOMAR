@@ -629,3 +629,151 @@ No teste livre da lista, as duas referências usaram os mesmos 32 IDs. Equilíbr
 Registro de validação. O primeiro preparo medido do Equilíbrio, após a conferência do modelo no Server, levou 31,49 s. Ao reutilizar a calibração, levou 6,15 s. A sessão por camadas transferiu 2.882.560.000 bytes e preparou os estágios em 36,51 s. Esses custos estão fora da tabela. Não houve leitura de temperatura interna das CPUs Windows. Ensaios em ordem alternada são curtos. Variações de frequência e carga podem influenciar. Não extrapolar para outras redes, contextos ou mais computadores.
 
 Passaram 105 testes do projeto, 14 verificações adicionais com contexto de 2.048, 62 testes no runtime instalado e a seleção do perfil pelo botão nativo com início de conexão simulado. O ensaio de inferência usou a conexão real, acionada pelo laboratório. Instalação por usuário sem assinatura. Pacote SOMAR-Matrix-1.3.0-rc1-x64.exe, SHA-256 E9987BC291798A14BEB33CE9CB6669FAB630A1A8CFFD5D54A680F378EF7BA4B6. A sessão de administração terminou com 15 conexões de cálculo e 15 restaurações de firewall confirmadas, sem regra, porta em escuta ou diretório de teste remanescente no Server.
+
+## AniSora em três CPUs — 31 de dezembro de 2026
+
+**Decisão de pesquisa.** Manter o motor nativo como referência e a fila por núcleo como opção experimental. Continuar a dividir a mesma operação em três partes iguais. Para o vídeo de 14 segundos, exigir uma projeção inferior a uma hora antes de retomar a renderização longa. O ensaio foi cancelado sem concluir o vídeo. Estes dados pertencem ao laboratório de vídeo e ficam separados dos resultados do Qwen.
+
+### Quanto a divisão acelerou uma operação
+
+No AniSora-v3 Q4_K_M, uma operação da rede de avanço (FFN) combinou duas multiplicações de matrizes, adição de viés e ativação GELU. O Ryzen 5 3400G sozinho levou 4,6206 s. O Ryzen e dois Core i5-8400 levaram juntos 1,8548 s, incluindo a comunicação, com 720 posições distintas por máquina. O resultado foi idêntico byte a byte. Essa comparação isolada representa **2,49 vezes a velocidade e cerca de 60% menos tempo nessa operação**. A atenção e outras etapas continuaram concentradas no coordenador.
+
+### Duas threads por núcleo e filas
+
+Em um ensaio separado, reutilizamos 1.440 posições de uma FFN capturada durante a geração, 480 por PC. Cada i5 recebeu 80 posições por núcleo físico e o Ryzen recebeu 120. As duas threads de cada núcleo compartilham um processador lógico nos i5 e usam os dois disponíveis por núcleo no Ryzen. Os três computadores somaram 16 núcleos físicos e 32 threads de cálculo na configuração em pares.
+
+Fizemos duas rodadas de 20 execuções, alternando a ordem dos cinco métodos. Excluímos o primeiro uso de cada método em cada rodada. A coluna final reúne as seis medições restantes por método.
+
+| Método | Mediana da rodada 1 | Mediana da rodada 2 | Mediana conjunta |
+| --- | ---: | ---: | ---: |
+| Motor nativo | 1,1549 s | 0,9367 s | 1,0673 s |
+| Duas threads ativas, gravação direta | 1,1668 s | 1,0584 s | 1,0630 s |
+| Duas threads ativas, buffer temporário | 1,1904 s | 1,1509 s | 1,1707 s |
+| Uma thread calcula ambos os blocos e a outra aguarda | 2,1564 s | 2,1401 s | 2,1483 s |
+| Blocos menores com buffer reutilizado | 1,8057 s | 1,7391 s | 1,7701 s |
+
+O motor nativo venceu nas duas rodadas consideradas separadamente. A vantagem de 0,4% da gravação direta na mediana conjunta está dentro da variação observada. Na parte local do Ryzen, a mediana caiu de 0,9783 s para 0,9004 s (cerca de 8%). Nos auxiliares, incluindo a comunicação entre eles, subiu de 0,4876 s para 0,6401 s. Esses tempos se sobrepõem. A medição não isola o custo de cada i5 nem o da rede.
+
+Quatro verificações adicionais da fila com buffer reproduziram exatamente os 7.372.800 valores da referência em cada execução. Os blocos menores apresentaram divergências numéricas e ficaram restritos ao ensaio. Um buffer permite organizar acessos e reutilizar memória. A residência dos dados no cache e a escrita física na RAM ficam a cargo do hardware. Não medimos acertos de cache.
+
+Na série anterior com a mesma captura, o controle nativo levou 1,1997 s, 250 threads por PC levaram 1,9539 s e 250 tarefas em fila levaram 2,8163 s. Agrupar essas tarefas levou 3,6546 s. As duas variantes sem agrupamento apresentaram pequenas diferenças numéricas. Comparar cada série com o próprio controle.
+
+### Limite de tempo e próximos experimentos
+
+O plano era produzir 224 quadros a 16 quadros/s em quatro tomadas de 256 × 144, com oito etapas de amostragem por tomada. A primeira etapa levou 337,18 s. Repetir esse tempo por 32 etapas daria cerca de três horas só de amostragem. Preparo e decodificação levaram a uma projeção aproximada de quatro horas no total. O primeiro ciclo inclui custos iniciais e a execução foi interrompida. Para caber em uma hora, cada etapa precisaria consumir **menos de 112,5 s em média**, descontando ainda o tempo das demais fases.
+
+Quarenta FFNs a aproximadamente 1,7 s sugerem 68 s, ou 20% da primeira etapa. Essa conta é uma estimativa. Ainda falta medir a parcela da atenção, transferências, sincronização e outras operações. Não atribuir os 80% restantes integralmente à atenção.
+
+1. Medir cada fase separadamente, incluindo preparação, espera, tráfego, atenção, FFN e conversão do vídeo. Separar a primeira passagem das seguintes.
+2. Distribuir a atenção entre os três computadores, verificando a saída contra o controle local.
+3. Testar a divisão da codificação e da decodificação pelo VAE, verificando continuidade entre regiões e quadros.
+4. Comparar duas threads por núcleo apenas no Ryzen com o motor nativo nos i5, preservando um terço das posições por PC.
+
+Alterar uma variável por vez. Combinar apenas ganhos confirmados individualmente. Manter resolução, semente, quadros e etapas iguais ao comparar velocidade. Registrar também qualidade visual e tempo total. Reavaliar a projeção assim que começar uma futura renderização.
+
+### Reuso de memória e distribuição da atenção — 31 de dezembro de 2026
+
+O laboratório passou a aceitar `--ffn-workspace` para aplicar soma e GELU no mesmo espaço de trabalho de cada executor. Com 720 posições, três intermediários de 37,97 MiB passam a ocupar uma área de 37,97 MiB por PC, fora o alinhamento. Trata-se de RAM reutilizada. A medição não quantifica tráfego ou acertos nos caches físicos. Em uma série completa com os três PCs e pesos da FFN do bloco 5, a mediana de seis repetições passou de 1,5675 s para 1,3009 s com a área única nos três PCs e duas threads fixadas por núcleo no Ryzen. O reuso sozinho levou 1,6276 s. A repetição com outra semente parou pela reserva de RAM.
+
+O ensaio `--attention-trial` de `research/wan_attention.py` distribuiu 720 consultas por máquina. Cada uma acessou as 2.160 chaves e valores. A sequência incluiu Q, K, V, atenção densa em 40 cabeças, projeção de saída e FFN. Usamos os pesos reais do bloco 5, ativações sintéticas com semente 1024 e K/V em FP16 também no controle. O cálculo agrupado concatenou apenas Q e K, ambas Q4_K. V permaneceu em Q6_K. A troca de ativações e saídas somou 145.324.800 bytes por passagem antes dos cabeçalhos, excluindo a carga inicial dos pesos.
+
+| Trecho medido em segundos | Tentativa 1 | Tentativa 2 |
+| --- | ---: | ---: |
+| Ryzen sozinho, duas referências | 7,7020 e 7,5002 | 7,4688 e 7,4308 |
+| Três PCs, projeções separadas | 3,3230 | 3,3734 |
+| Três PCs, Q e K agrupadas | 4,0172 | 3,4854 |
+| Três PCs, somente otimizações da FFN | 3,7732 | 3,2795 |
+| Três PCs, ambas as mudanças | — | 3,7164 |
+
+**Dados de aquecimento.** As sete saídas distribuídas foram idênticas aos respectivos controles, com 11.059.200 valores por saída. As duas tentativas pararam ao cruzar a reserva de 1.300 MiB livres do i5. Após reduzir cópias, a verificação prévia impediu novo ensaio por falta de memória. A opção `--attention-confirm` ficou disponível para repetir a combinação. Não há mediana válida da série nem evidência de vantagem da fusão Q/K sobre a divisão simples. Recomenda-se manter a referência sem fusão.
+
+Este trecho isolado omite normalizações, codificação de posição, conexões residuais, atenção cruzada, condicionamento temporal, vieses de projeção e VAE. A distribuição de atenção está no laboratório. Não foi validada numa renderização. Fatoração, esparsidade e reaproveitamento de diferenças entre etapas continuam pendentes de análise com ativações reais.
+
+### Troca do i5 local por um Ryzen Linux
+
+No ensaio seguinte, os dois Ryzen 5 3400G (Windows e Linux) e o i5-8400 do servidor Windows calcularam 720 posições cada. O PC local encaminhou mensagens entre SSH e SMB, com zero posições de inferência. O Linux executou oito threads com sensor de temperatura e reserva de memória. Usamos os mesmos pesos, semente, dimensões e combinação de Q/K, espaço de trabalho e afinidade do coordenador do ensaio anterior. As transferências por SSH mudaram o trajeto dos dados. Esta comparação não isola o efeito do sistema operacional.
+
+Com as bibliotecas Linux originais do SOMAR, o primeiro cálculo divergiu do controle. A repetição com os binários Linux e Windows da revisão `75c49f8` do sd.cpp também divergiu. O Ryzen Windows sozinho levou 7,8889 s em uma execução de controle. Em três servidores, medimos 6,5664 s no aquecimento e 6,2643 s, 6,7435 s e 6,3069 s nas repetições. As quatro saídas foram rejeitadas pelo critério de igualdade byte a byte. Os tempos servem para investigar o custo de execução. Não há ganho de velocidade validado.
+
+Na comparação das chaves e valores em FP16, ambas as parcelas Windows coincidiram com a referência. Ao recalcular a mesma parcela do Linux no coordenador, 2.867 valores de K e 1.975 de V diferiram entre 3.686.400 por matriz. Os erros relativos em norma L2 foram de 0,000676% e 0,000621%. Como toda consulta usa K e V de todos os participantes, as três saídas finais divergiram, com erros relativos de 0,316% a 0,319% na primeira comparação da repetição. A causa exata da diferença numérica e seu impacto visual permanecem em aberto. Não houve renderização. O próximo controle útil é comparar os acumuladores FP32 antes da conversão para FP16 nos dois sistemas.
+
+O ensaio Linux usa `research/wan_linux.py` com as bibliotecas CPU Haswell do pacote Linux Ubuntu 24.04 de `master-1339-75c49f8` e o libgomp do SOMAR. A ponte não carrega o motor. Após o teste, o fechamento dos arquivos compartilhados foi ajustado para evitar que o auxiliar tente removê-los enquanto ainda estão abertos. Esse ajuste ainda não foi repetido no trio físico.
+
+### AniSora em 14 segundos — 31 de dezembro de 2026
+
+**O perfil rápido falhou na avaliação visual.** Não adotar o perfil rápido como padrão. Manter os 224 quadros nativos a 16 fps, oito etapas e VAE completo como referência de comparação. Verificar fluidez e integridade das poses antes de rodar um vídeo longo. Interromper candidatos com previsão acima de uma hora. Alvo de pesquisa de 30 a 43 minutos. Os planos de 16 e 24 fps com 57 e 85 quadros por tomada passaram apenas pela verificação de memória.
+
+O teste rápido em 256 × 144 terminou em 42min47s do início da inferência à montagem. Foram quatro tomadas de 29 quadros, descartando o primeiro de cada uma, três etapas Euler, guia inicial e final, TAEHV e 8 fps. As tomadas 1, 4 e 3 levaram 821,7, 872,3 e 842,9 s no Ryzen Windows. A tomada 2 levou 1.436,9 s no Ryzen Linux com coleta de amostras, 59 pausas térmicas e pico de 85,375 °C. A divisão foi por cena. A saída original de 112 quadros já tinha poses quase estáticas, borrões e deformações de rosto e mão. A cópia interpolada por movimento em 24 fps contém 336 quadros de reprodução. Não há teste que atribua o defeito a uma única causa.
+
+Em `research/wan_basis.py`, 12 amostras de 128 posições das FFNs 0, 5, 19 e 39 da cena 2 exigiram entre 116 e 128 direções para reconstruir a saída linear com até 1% de erro relativo em norma de Frobenius, mesmo escolhendo as direções a partir da saída. Ao usar 64 direções da entrada, o erro nas diferenças temporais ficou entre 21,1% e 54,6%. Nenhuma aproximação foi aplicada aos vídeos.
+
+Em ensaio separado, o i5 local com seis threads recebeu ativações e devolveu resultados via SMB. Repetimos 128 entradas reais até preencher a geometria de 2.160 ou 3.168 posições, com pesos do bloco 5 já em RAM, blocos de 720 posições e área de trabalho reutilizada. Quatro repetições por modo e tamanho, ordem alternada. Sobrepor leitura, cálculo e escrita reduziu a mediana de 2,117 para 1,737 s e de 3,226 para 2,481 s, respectivamente. Os 16 arquivos coincidiram com a referência local. `--stream-rows 720` está disponível no auxiliar direto AniSora e passou pela verificação do protocolo nos dois tamanhos. Ganho fim a fim pendente. Não comparar estes tempos com inferência completa.
+
+### Agendamento sem alteração da saída — 31 de dezembro de 2026
+
+A meta é preservar a qualidade. Em `research/wan_dispatch.py`, a rede com oito unidades ocultas prevê custos de agendamento. Os cálculos da FFN permanecem integrais. Ensaio com os pesos reais do bloco 5 em RAM, entradas sintéticas, i5 com seis threads e arquivos em SMB. A medição inclui leitura, cálculo e escrita do lado do auxiliar. Exclui preparação, carga dos pesos e verificação. As 143 saídas coincidiram byte a byte com o controle local.
+
+Semente 7357, 80 medições de treino em oito tamanhos e 45 de avaliação em três tamanhos distintos. Soma das medianas nos três tamanhos em segundos — serial 6,065, blocos fixos de 720 posições 4,507, vizinho mais próximo 4,502 e rede 4,468. A rede escolheu 720 para 2.160 e 3.168 posições. Para 576, tanto a regra do vizinho quanto a rede escolheram 240. Em 18 medições extras com sementes 917, 1204, 2219, 5167, 6154 e 3211, blocos de 240 venceram os de 720 nas seis comparações, com medianas de 0,454 e 0,552 s. Manter a rede em avaliação offline. Não extrapolar esse ganho para o vídeo.
+
+### AniSora, previsão temporal e GPU integrada — 31 de dezembro de 2026
+
+Ensaios exploratórios podem reduzir a qualidade para medir custos. Manter o caminho de cálculo completo no renderizador. Medir alternativas separadamente, inclusive o custo de verificar os resultados. A aceitação de um erro na matriz ainda exige comparação visual em cenas independentes.
+
+**Coleta de referência.** AniSora v3 Q4_K_M em um Ryzen 5 3400G, sem distribuição. Uma tomada guiada a 256 × 144, 8 etapas, VAE completo, 9 quadros internos, 8 exibidos a 16 fps. Tempo do motor de 1.042,8 s incluindo 905,15 s de amostragem e 62,45 s de decodificação. As 320 FFNs foram fundidas. Os quadros decodificados eram distintos. Há manchas verdes e vermelhas e uma transição brusca mesmo sem aproximações novas. Referência de custo, sem aprovação visual.
+
+**Previsão.** Captura de 48 das 432 posições nos blocos 0, 5, 19 e 39 em cada etapa. Das 1.536 linhas Q8_K, nenhuma repetição exata na mesma camada. Nenhum dos 26.880 pares de blocos consecutivos coincidiu. Para avaliar previsão de um passo, usamos os cinco primeiros passos para ajuste com posições pares e os três últimos com posições ímpares para avaliação. O histórico inclui quatro saídas reais anteriores, sem realimentação de estimativas. Foram 288 casos por saída e nenhum acerto com erro relativo L2 de até 1%. São dados da mesma tomada.
+
+| Método | Erro mediano na primeira multiplicação | Erro mediano na saída da FFN |
+|---|---:|---:|
+| Última saída | 16,28% | 18,64% |
+| Ajuste linear no tempo | 18,07% | 19,39% |
+| Quadrático | 24,87% | 20,11% |
+| Diferenças de ordem 1 / 2 / 3 | 19,70 / 33,11 / 67,95% | 15,77 / 26,00 / 49,92% |
+| Kalman | 16,00% | 18,18% |
+| Regressão treinada | 18,18% | 18,04% |
+| Rede neural pequena | 17,84% | 18,05% |
+| Projeção da entrada atual no histórico | 13,15% | 13,41% |
+| Escolha por 64 colunas | 13,42% | 12,68% |
+| Ajuste pelas 64 colunas | 13,72% | 11,59% |
+
+Os dois últimos métodos avaliam só as colunas ocultas. Obter diretamente 64 canais da saída final da FFN não é barato, então esse caso serve apenas para diagnóstico. O erro mediano da projeção pela entrada na primeira operação foi 3,60% no bloco 0 e 20,51% no 39.
+
+**Reutilização com verificação.** Reexecução das oito entradas reais do bloco 5, 48 posições por vez, primeira projeção de 5.120 para 13.824. Pesos preparados, entradas capturadas fixas. Medianas após aquecimento, ordem alternada, sete repetições no i5 com seis threads GGML quantizado e cinco na UHD 630 com OpenCL FP32. Inclui decisões, cópias de entrada e saída na GPU, cálculo das 64 colunas e recálculo das linhas rejeitadas. Com limite de 10%, comparar só com a etapa anterior aceitou 161 linhas e 120 violaram o limite nas colunas ocultas. Guardar a referência da última atualização completa de cada linha reduziu para 91 aceitas e 3 violações. O erro relativo global caiu de 10,64% para 3,38%.
+
+| Limite na amostra | i5 em ms | UHD 630 em ms | Erro L2 global |
+|---|---:|---:|---:|
+| Integral | 141,657 | 457,941 | 0% |
+| 5% | 147,133 | 478,119 | 0,53% |
+| 10% | 133,692 | 392,322 | 3,38% |
+| 15% | 113,023 | 352,406 | 6,23% |
+| 20% | 103,451 | 302,748 | 9,28% |
+| 30% | 79,787 | 250,110 | 16,32% |
+
+Em uma experiência separada, reutilizar a FFN inteira pelo mesmo sinal no i5 reduziu a mediana de 273,785 para 247,585 ms a 10% e 156,715 ms a 30%, com erro global de 5,08% e 23,87%. A 10%, 47 das 91 linhas aceitas excederam 10% na saída final. Cinco medições por modo. Completar sobras menores que oito com linhas repetidas preservou o caminho numérico do GGML. Todas as linhas recalculadas nesse ensaio corresponderam à referência. O sinal da primeira multiplicação é insuficiente para validar a saída final.
+
+**Organização da GPU.** Intel UHD 630, driver 31.0.101.2140. No último lote de 48 posições, uma implementação OpenCL simples levou 843,53 ms. Agrupar 4 e 8 posições levou 179,692 e 98,766 ms. Reorganizar os pesos por faixas de 64 colunas e agrupar oito entradas levou 56,779 ms, com saídas FP32 iguais entre as implementações da GPU. A comparação útil é com a versão já agrupada. O ponto de partida simples tem acesso à memória ineficiente. Em outro lote, o i5 fez 40,58 ms com NumPy FP32 e cerca de 15 ms com GGML quantizado. Não se mediu uma biblioteca de GPU dedicada.
+
+**Precisão na UHD 630.** Experimento separado com o mesmo código OpenCL parametrizado, pesos Q4_K e entradas Q8_K desquantizados previamente. Tempos em ms para oito lotes de 48 posições. Cinco repetições por modo após aquecimento, ordem alternada. Inclui conversão das entradas para FP16 quando aplicável e transferências por lote. Exclui preparação única dos pesos, compilação e leitura dos arquivos. Saída armazenada em FP32. O controle em FP32 desta família tem custo próprio, superior ao da rotina por faixas anterior. A diferença indicada é a norma do erro dividida pela norma da saída FP32 na GPU.
+
+| Bloco | FP32 | Pesos e entradas FP16, soma FP32 | Erro misto | Soma também em FP16 | Erro FP16 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 498,957 | 363,352 | 0,0070% | 256,400 | 0,7262% |
+| 5 | 504,275 | 367,080 | 0,0138% | 258,005 | 0,8570% |
+| 19 | 498,840 | 366,449 | 0,0184% | 257,837 | 0,8651% |
+| 39 | 499,879 | 379,143 | 0,0171% | 269,187 | 0,8783% |
+
+Redução da soma das medianas de 26,27% e 47,98%, respectivamente. No bloco 5, reduzir apenas os pesos deu 390,32 ms ante 498,74 ms. Acumular em FP16 em grupos de 256 ou 64 com soma final em FP32 exigiu 460,19 e 468,16 ms. Perdeu para a precisão mista em tempo e precisão.
+
+**Combinação no bloco 5.** Após os ensaios isolados, a rotina de reexecução FP16 sem reaproveitamento levou 267,374 ms. Com limites de 10 / 15 / 20 / 30% no piloto, as medianas foram 245,205 / 216,693 / 180,999 / 156,665 ms. Erros globais contra FP32 de 3,36 / 6,31 / 9,31 / 16,25%. A última opção economizou mais 41,4% contra o controle FP16 da mesma rotina, reutilizou 249 de 384 linhas e permaneceu mais lenta que o controle quantizado do i5. O controle FP32 direto desta rodada levou 498,795 ms e o FP16 direto 257,434 ms. Nenhuma estimativa alimentou a geração. Erro L2 de uma camada não mede qualidade visual, e esses tempos não medem geração de vídeo ou distribuição entre computadores.
+
+**Reprodução.** Para coletar dados privados, adicionar `--basis-dir DIRETORIO_NOVO --forecast-trace` ao modo solo com AniSora, uma tomada, fusão, sem área de trabalho compartilhada, oito passos e 9 quadros internos na geometria acima. Usar `--threshold 400`. Na raiz do repositório com NumPy e o motor fixado em 75c49f8, executar os comandos abaixo. A GPU requer PyOpenCL e o ensaio de precisão exige cl_khr_fp16. Cada ferramenta carrega os dados localmente. Repetir o último comando com 0, 19 e 39 em vez de 5 para os demais blocos. Para comparar precisões sem o teste de reaproveitamento, omitir `--reuse`. Omitir `--short` para incluir os modos de soma parcial.
+
+```text
+python -m research.wan_forecast TRACE --per-layer
+python -m research.wan_replay TRACE MODELOS MOTOR --rounds 7
+python -m research.wan_replay TRACE MODELOS MOTOR --gpu
+python -m research.wan_replay_ffn TRACE MODELOS MOTOR
+python -m research.wan_precision TRACE MODELOS MOTOR --layer 5 --short --reuse
+```
+
+**Decisão.** Deixar a previsão e as rotinas OpenCL em laboratório. Priorizar a comparação da precisão mista com a implementação otimizada do próprio dispositivo em uma GPU dedicada, antes de propor uma mudança no renderizador. Não extrapolar os percentuais para os 224 quadros, para GPUs dedicadas ou para outros modelos.
